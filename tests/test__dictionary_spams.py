@@ -706,39 +706,44 @@ class TestReconstructLossOptimised:
         )
 
     def test_handles_nondivisible_cropped_interval(self, identity_dictionary):
-        """Evaluate the loss on a crop whose last window needs padding."""
-        signal = np.array([0.0, 1.0, 0.0, 0.5, 0.0, -0.25, 0.0])  # 7 samples
-        reference = 0.7 * signal
-        limits = (1, 6)
+        """Optimise on the padded crop and reconstruct the full input at that lambda."""
+        # fmt: off
+        #                    ----|                        |------
+        signal =    np.array([2.0, 1.0, 0.0, 0.0, 0.0, 2.0, -1.0])
+        reference = np.array([0.0, 0.4, 0.0, 0.0, 0.0, 1.3,  0.0])
+        # fmt: on
 
         def squared_error(x, y):
             return float(np.mean((x - y) ** 2))
 
-        reconstruction, optimum, loss = (
-            identity_dictionary.reconstruct_loss_optimised(
-                signal,
-                reference=reference,
-                limits=limits,
-                step=2,
-                loss_func=squared_error,
-                normed=False,
-                kwargs_minimize={
-                    "method": "bounded",
-                    "bounds": (np.log10(0.01), np.log10(0.9)),
-                    "options": {"xatol": 1e-6},
-                },
-            )
+        reconstruction, optimum, loss = identity_dictionary.reconstruct_loss_optimised(
+            signal,
+            reference=reference,
+            limits=(1, 6),
+            step=4,
+            loss_func=squared_error,
+            normed=False,
+            kwargs_minimize={
+                "method": "bounded",
+                "bounds": (np.log10(0.01), np.log10(0.9)),
+                "options": {"xatol": 1e-7},
+            },
         )
-        cropped = identity_dictionary.reconstruct(
-            signal[slice(*limits)], optimum, step=2, normed=False
-        )
+        # The crop consists of two disjoint impulses with amplitudes 1 and 2.
+        # Their MSE is
+        #   ((0.6 - lambda)**2 + (0.7 - 2*lambda)**2) / 5,
+        # which reduces to
+        #   (lambda - 0.4)**2 + 0.01
+        # over the search bounds.
+        assert optimum == pytest.approx(0.4, rel=1e-5, abs=0)
+        expected_loss = (optimum - 0.4) ** 2 + 0.01
+        assert loss == pytest.approx(expected_loss, rel=SPAMS_RTOL, abs=SPAMS_ATOL)
 
-        # The reconstruction should respect the original length despite the use
-        # of padding internally in all cases, and the loss be consistent.
-        assert reconstruction.shape == signal.shape
-        assert cropped.shape == reference[slice(*limits)].shape
-        assert loss == pytest.approx(
-            squared_error(cropped, reference[slice(*limits)]), rel=1e-12, abs=1e-12
+        # The full signal is re-windowed. Both full patches have norm sqrt(5).
+        threshold = optimum * np.sqrt(5)
+        expected = [2 - threshold, 1 - threshold, 0, 0, 0, 2 - threshold, threshold - 1]
+        np.testing.assert_allclose(
+            reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
         )
 
 
