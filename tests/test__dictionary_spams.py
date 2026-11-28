@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import clawdia._dictionary_spams as dictionary_spams_module
-from clawdia import lib
+from clawdia import estimators, lib
 from clawdia.dictionaries import DictionarySpams
 
 # In the current analytical cases, the largest local error was 1e-10 at an
@@ -657,28 +657,49 @@ class TestReconstructLossOptimised:
         assert loss == pytest.approx(0.0, rel=0, abs=1e-20)
         np.testing.assert_allclose(calls, [0.4, 0.8], rtol=1e-12, atol=1e-12)
 
-    @pytest.mark.parametrize("loss_function", ["match", "overlap", "ssim"])
-    def test_accepts_documented_loss_metrics(self, identity_dictionary, loss_function):
-        """Check that each named metric gives zero loss for the normalised impulse."""
-        signal = np.array([0.0, 1.0, 0.0, 0.0])
+    @pytest.mark.parametrize(
+        "loss_function, estimator",
+        [
+            pytest.param("match", estimators.imatch, id="match"),
+            pytest.param(
+                "overlap", lambda x, y: estimators.doverlap(x, y, at=1), id="overlap"
+            ),
+            pytest.param("ssim", estimators.dssim, id="ssim"),
+        ],
+    )
+    def test_uses_requested_loss_metric(
+        self, identity_dictionary, monkeypatch, loss_function, estimator
+    ):
+        """Compare each named loss to its estimator at the same known reconstruction."""
+        signal = np.array([0.8, -0.48, 0.36, 0.0])
+        reference = np.array([0.4, -0.1, 0.12, 0.0])
+        expected = np.array([0.4, -0.08, 0.0, 0.0])
+
+        def evaluate_fixed_lambda(cost_function, **_):
+            # The same candidate gives distinct scores (`fun`) for the three
+            # estimators.
+            point = np.log10(0.4)
+            return {"x": point, "fun": cost_function(point), "success": True}
+
+        monkeypatch.setattr(
+            dictionary_spams_module.scipy.optimize, "minimize_scalar", evaluate_fixed_lambda
+        )
         reconstruction, optimum, loss = (
             identity_dictionary.reconstruct_loss_optimised(
                 signal,
-                reference=signal,
+                reference=reference,
                 loss_func=loss_function,
-                normed=True,
-                kwargs_minimize={
-                    "method": "bounded",
-                    "bounds": (np.log10(0.01), np.log10(0.5)),
-                    "options": {"xatol": 1e-5},
-                },
+                normed=False,
             )
         )
 
-        assert reconstruction.shape == signal.shape
-        assert 0.01 <= optimum <= 0.5
-        # The normalised impulse gives zero loss, so allow absolute roundoff.
-        assert loss == pytest.approx(0.0, rel=0, abs=SPAMS_ATOL)
+        assert optimum == pytest.approx(0.4, rel=SPAMS_RTOL, abs=SPAMS_ATOL)
+        np.testing.assert_allclose(
+            reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+        )
+        assert loss == pytest.approx(
+            estimator(expected, reference), rel=SPAMS_RTOL, abs=SPAMS_ATOL
+        )
 
     def test_handles_nondivisible_cropped_interval(self, identity_dictionary):
         """Evaluate the loss on a crop whose last window needs padding."""
