@@ -118,6 +118,7 @@ def trained_minimal_dictionary(minimal_dictionary, minimal_training_patches):
 @pytest.fixture
 def signal_pool_with_waveform_limits():
     """Two signals with large samples outside their waveform limits."""
+    # fmt: off
     signals = np.array(
         [
             # Allowed segments by the limtis below:
@@ -126,6 +127,7 @@ def signal_pool_with_waveform_limits():
             [-100.0, -100.0, 0.0, 5.0, 12.0, -100.0, -100.0],
         ]
     )
+    # fmt: on
     limits = np.array([[2, 5], [2, 5]])
 
     return signals, limits
@@ -152,7 +154,7 @@ def signal_pool_with_waveform_limits():
             id="normalised-atoms",
         ),
     ],
-)
+)  # fmt: skip
 def test_signal_pool_initialisation_selects_allowed_atoms_reproducibly(
     signal_pool_with_waveform_limits, l2_normed, allowed_atoms
 ):
@@ -199,6 +201,7 @@ def test_training_improves_held_out_reconstruction(minimal_dictionary):
     that improvement.
     """
     model = minimal_dictionary
+    # fmt: off
     patches = np.array(
         [
             [  0.7, -0.7],
@@ -209,6 +212,7 @@ def test_training_improves_held_out_reconstruction(minimal_dictionary):
             [-0.55, 0.85],
         ]
     )
+    # fmt: on
     held_out = np.array([[0.75, -0.75], [-0.7, 0.8], [0.65, -0.85]])
 
     def reconstruction_error():
@@ -445,7 +449,7 @@ class TestReconstructMarginConstrained:
             #            ---|     |---  margin
             pytest.param([12, 4, 3, 0], (1, 3), [1.6, 0, 0, 0], id="interval"),
         ],
-    )
+    )  # fmt: skip
     def test_finds_suppression_boundary(self, identity_dictionary, signal, margin, expected):
         """Suppress the selected margin and retain the stronger feature outside it."""
         reconstruction, code, result = (

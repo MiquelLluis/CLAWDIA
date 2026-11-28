@@ -83,11 +83,13 @@ class TestExtractPatches:
     def test_consecutive_extracts_strided_windows_row_by_row(self):
         signals = np.arange(12, dtype=np.float64).reshape(2, 6)
         patches = lib.extract_patches(signals, patch_size=3, step=2)
+        # fmt: off
         expected = np.array(
-            [[0, 1, 2], [2, 3, 4],    # First signal
+            [[0, 1, 2], [2, 3,  4],   # First signal
              [6, 7, 8], [8, 9, 10]],  # Second signal
             dtype=float
         )
+        # fmt: on
         np.testing.assert_array_equal(patches, expected)
         assert patches.dtype == signals.dtype
 
