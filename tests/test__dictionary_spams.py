@@ -269,11 +269,11 @@ class TestReconstruct:
         The identity dictionary gives elementwise soft-thresholding. The
         signal is one unit-norm patch, so the threshold is `sc_lambda`.
         """
-        signal = np.array([1.0, 0.0, 0.0, 0.0])
+        signal = np.array([0.8, -0.48, 0.36, 0.0])
         reconstruction = identity_dictionary.reconstruct(
-            signal, sc_lambda=0.25, normed=False
+            signal, sc_lambda=0.4, normed=False
         )
-        expected = np.array([0.75, 0.0, 0.0, 0.0])
+        expected = np.array([0.4, -0.08, 0.0, 0.0])
 
         np.testing.assert_allclose(
             reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
@@ -281,7 +281,7 @@ class TestReconstruct:
 
     def test_preserves_nondivisible_signal_length(self, identity_dictionary):
         """Recover every input sample when the last window needs padding."""
-        signal = np.array([1.0, 0.0, 0.5, 0.0, -0.25, 0.0, 0.0])  # 7 samples
+        signal = np.array([1.0, 0.0, 0.5, 0.0, -0.25, 0.0, 0.125])
         reconstruction = identity_dictionary.reconstruct(
             signal, sc_lambda=0.0, step=2, normed=False
         )
