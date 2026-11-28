@@ -298,38 +298,39 @@ class TestReconstruct:
 
 
 class TestBatchAndMinibatchReconstruction:
-    def test_agree_with_individual_reconstruction(self, identity_dictionary):
-        """Check row-wise agreement, including the final incomplete minibatch."""
+    def test_agree_with_analytical_reconstruction(self, identity_dictionary):
+        """Soft-threshold two windows per row, including each padded tail."""
         signals = np.array(
             [
-                [1.0, 0.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [0.5, 0.5, 0.0, 0.0],
+                [0.8, -0.48, 0.36, 0.0, 0.0, 0.0, 2.0],
+                [0.0, 0.0, 3.0, 0.0, -0.6, 0.8, 0.0],
+                [0.0, -2.0, 0.0, 0.0, 0.0, -0.6, 0.8],
             ]
         )
-        expected = np.vstack(
+        # Step four gives disjoint windows. In raw units the threshold is
+        # 0.4 times the L2 norm of each window (1, 2, or 3 here).
+        expected = np.array(
             [
-                identity_dictionary.reconstruct(x, 0.2, normed=False)
-                for x in signals
+                [0.4, -0.08, 0.0, 0.0, 0.0, 0.0, 1.2],
+                [0.0, 0.0, 1.8, 0.0, -0.2, 0.4, 0.0],
+                [0.0, -1.2, 0.0, 0.0, 0.0, -0.2, 0.4],
             ]
+        )
+        options = {"sc_lambda": 0.4, "step": 4, "normed": False}
+        individual = np.stack(
+            [identity_dictionary.reconstruct(signal, **options) for signal in signals]
         )
         batch = identity_dictionary.reconstruct_batch(
-            signals, 0.2, normed=False, verbose=False
+            signals, verbose=False, **options
         )
         minibatch = identity_dictionary.reconstruct_minibatch(
-            signals,
-            sc_lambda=0.2,
-            batchsize=2,  # 3 minibatches, last one incomplete
-            normed=False,
-            verbose=False,
+            signals, batchsize=2, verbose=False, **options
         )
 
-        np.testing.assert_allclose(batch, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL)
-        np.testing.assert_allclose(
-            minibatch, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
-        )
+        for reconstruction in (individual, batch, minibatch):
+            np.testing.assert_allclose(
+                reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+            )
 
     def test_normalises_nonzero_rows_and_preserves_zeros(self, identity_dictionary):
         """Scale each row by its absolute peak and preserve a zero row exactly."""
