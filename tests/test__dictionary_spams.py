@@ -509,8 +509,8 @@ class TestReconstructMarginConstrained:
 
 
 class TestReconstructIterative:
-    def test_conserves_signal(self, identity_dictionary):
-        """Check that the reconstruction and residual sum to the original input."""
+    def test_soft_thresholds_residual_and_conserves_signal(self, identity_dictionary):
+        """Recover the known reconstruction and stop once the residual stabilises."""
         signals = np.array(
             [[1.0, 0.5, 0.0, 0.0], [0.25, -0.75, 0.0, 0.0]]
         )
@@ -520,18 +520,27 @@ class TestReconstructIterative:
                 sc_lambda=0.2,
                 batchsize=1,
                 max_iter=20,
-                threshold=1e-10,
+                threshold=1e-8,
                 normed=False,
                 full_output=True,
                 verbose=False,
             )
         )
 
+        # The first pass soft-thresholds raw samples at 0.2. Every residual
+        # sample is then at or below that threshold, so a second pass stops.
+        expected_reconstruction = [[0.8, 0.3, 0, 0], [0.05, -0.55, 0, 0]]
+        expected_residual = [[0.2, 0.2, 0, 0], [0.2, -0.2, 0, 0]]
+        np.testing.assert_allclose(
+            reconstruction, expected_reconstruction, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+        )
+        np.testing.assert_allclose(
+            residual, expected_residual, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+        )
         np.testing.assert_allclose(
             reconstruction + residual, signals, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
         )
-        assert np.all(iterations <= 20)
-        assert np.linalg.norm(residual) <= np.linalg.norm(signals)
+        np.testing.assert_array_equal(iterations, [2, 2])
 
     @pytest.mark.reference
     def test_matches_reference(
