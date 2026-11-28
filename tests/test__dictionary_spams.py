@@ -610,6 +610,8 @@ class TestReconstructLossOptimised:
             reconstruction, reference, rtol=1e-5, atol=1e-7
         )
         assert loss == squared_error(reconstruction, reference)
+        # The lambda bound allows a 4e-6 error in one of four samples.
+        assert loss == pytest.approx(0.0, rel=0, abs=5e-12)
 
     def test_reuses_best_evaluation_when_last_is_worse(
         self, identity_dictionary, monkeypatch
