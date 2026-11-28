@@ -437,26 +437,39 @@ class TestBatchAndMinibatchReconstruction:
 
 
 class TestReconstructMarginConstrained:
-    def test_finds_suppression_boundary(self, identity_dictionary):
-        """Find the penalty of one that first suppresses the unit impulse."""
-        signal = np.array([1.0, 0.0, 0.0, 0.0])
+    @pytest.mark.parametrize(
+        "signal, margin, expected",
+        [
+            #            |    |-------  margin
+            pytest.param([4, 3, 12, 0],      2, [0, 0, 1.6, 0], id="prefix"),
+            #            ---|     |---  margin
+            pytest.param([12, 4, 3, 0], (1, 3), [1.6, 0, 0, 0], id="interval"),
+        ],
+    )
+    def test_finds_suppression_boundary(self, identity_dictionary, signal, margin, expected):
+        """Suppress the selected margin and retain the stronger feature outside it."""
         reconstruction, code, result = (
             identity_dictionary.reconstruct_margin_constrained(
-                signal,
-                margin=4,
+                np.array(signal, dtype=float),
+                margin=margin,
                 lambda_lims=(0.1, 2.0),
                 normed=False,
                 full_output=True,
             )
         )
 
-        assert reconstruction.shape == signal.shape
         assert code is not None
         assert result["converged"]
-        # The bisection bracket is about 2e-12 here, so `SPAMS_ATOL` leaves
-        # a reasonable enough room for numerical errors.
-        assert result["x"] == pytest.approx(1.0, rel=0, abs=SPAMS_ATOL)
-        assert np.linalg.norm(reconstruction) < 1e-9
+        # The cropped margin has norm 5 and its largest sample is 4. When
+        # reconstructing the margin with the identity dictionary, it is zeroed
+        # at lambda = 4/5 ± 2e-12.
+        # The full patch has norm 13, so its peak shrinks from 12 to
+        #   12 - (4 / 5) * 13 = 1.6 ,
+        # thus the value of the expected arrays.
+        assert result["x"] == pytest.approx(0.8, rel=0, abs=SPAMS_ATOL)
+        np.testing.assert_allclose(
+            reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+        )
 
     @pytest.mark.reference
     def test_matches_reference(
