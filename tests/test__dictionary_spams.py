@@ -23,6 +23,14 @@ SPAMS_ATOL = 1e-11
 
 @pytest.fixture
 def identity_dictionary():
+    """Provide a four-sample identity dictionary for analytical LASSO tests.
+
+    With D = I, LASSO acts independently on each sample x, giving
+        sign(x) * max(abs(x) - sc_lambda, 0)
+    in the units passed to the solver. When a window is L2-normalised before
+    coding and rescaled afterwards, the threshold in the original units is
+    sc_lambda times the window's L2 norm.
+    """
     return DictionarySpams(
         dict_init=np.eye(4, dtype=float),
         ignore_completeness=True,
