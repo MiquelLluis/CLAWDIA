@@ -34,7 +34,8 @@ def reference_model(reference_config):
 
 
 @pytest.fixture
-def controlled_model():
+def minimal_model():
+    """Provide orthogonal class atoms with analytical one-coordinate LASSO losses."""
     model = DictionaryLRSDL(lambd=0.01, k=1, k0=0)
     model.D = np.eye(2)
     model.D0 = np.empty((2, 0))
@@ -186,7 +187,7 @@ def test_seeded_fit_does_not_change_global_numpy_random_state():
 
 
 def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
-    controlled_model,
+    minimal_model,
 ):
     # Non-unit vectors could lead to accidental in-place normalisation. This
     # prevents future changes from dropping the copy and silently modifying input
@@ -194,9 +195,7 @@ def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
     signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=float)
     original = signals.copy()
 
-    predictions, losses = controlled_model.predict(
-        signals, offset=1, with_losses=True
-    )
+    predictions, losses = minimal_model.predict(signals, offset=1, with_losses=True)
 
     np.testing.assert_array_equal(predictions, [1, 2])
     assert losses.shape == (2,)
