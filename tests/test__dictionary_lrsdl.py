@@ -11,7 +11,7 @@ from clawdia.dictionaries import DictionaryLRSDL
 
 
 @pytest.fixture(scope="module")
-def lrsdl_reference_config(data_dir):
+def reference_config(data_dir):
     path = data_dir / "_dictionary_lrsdl" / "generate_LRSDL_reference_model.json"
     with path.open(encoding="utf-8") as config:
         cfg = json.load(config)
@@ -22,15 +22,15 @@ def lrsdl_reference_config(data_dir):
 
 
 @pytest.fixture
-def reference_populations(lrsdl_reference_config):
+def reference_populations(reference_config):
     """Load the archived training and held-out test signals."""
-    with np.load(lrsdl_reference_config["files"]["populations"]) as populations:
+    with np.load(reference_config["files"]["populations"]) as populations:
         return populations["training"], populations["test"], populations["labels"]
 
 
 @pytest.fixture(scope="module")
-def reference_model(lrsdl_reference_config):
-    return load(lrsdl_reference_config["files"]["model"])
+def reference_model(reference_config):
+    return load(reference_config["files"]["model"])
 
 
 @pytest.fixture
