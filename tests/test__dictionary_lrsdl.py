@@ -113,24 +113,28 @@ def test_fit_extracts_exact_windows_and_labels():
     np.testing.assert_array_equal(model.Y_range, [0, 3, 6])
 
 
-def test_threshold_filtering_retains_only_relative_high_energy_windows():
+def test_fit_keeps_only_windows_above_per_signal_norm_cutoff():
     signals = np.array(
-        [[1.0, 0.0, 0.1, 0.0], [0.0, 1.0, 0.0, 0.1]]
-    )
+        [
+            [100.0,  0.0, 51.0,  0.0, 50.0,  0.0, 49.0, 0.0],  # Max: 100
+            [  0.0, 20.0,  0.0, 12.0,  0.0, 11.0,  0.0, 9.0],  # Max: 20
+        ]
+    )  # fmt: skip
     labels = np.array([1, 2])
     model = DictionaryLRSDL(k=1, k0=0)
     model.fit(
         signals,
         y_true=labels,
         l_atoms=2,
-        iterations=1,
+        iterations=1,  # no actual training
         step=2,
         threshold=0.5,
         random_seed=3,
     )
-    # Each signal has window norms [1.0, 0.1]; a relative threshold of
-    # 0.5 therefore retains only the first window from each signal.
-    np.testing.assert_array_equal(model.Y.T, [[1.0, 0.0], [0.0, 1.0]])
+    # The signals' cutoffs are 50 and 10 respectively.
+    expected = [[100, 0], [51, 0], [0, 20], [0, 12], [0, 11]]
+    np.testing.assert_array_equal(model.Y.T, expected)
+    np.testing.assert_array_equal(model.Y_range, [0, 2, 5])
 
 
 def test_threshold_filtering_reports_effective_class_shortage(
