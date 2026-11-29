@@ -59,24 +59,20 @@ def small_training_data():
 
 
 @pytest.mark.parametrize(
-    "labels, error",
+    "labels, error, message",
     [
-        # Not NDArray:
-        ([1, 1, 2, 2], TypeError),
-        # Not integer:
-        (np.array([1.0, 1.0, 2.0, 2.0]), TypeError),
-        # Label not starting at 1:
-        (np.array([0, 0, 1, 1]), ValueError),
-        # Labels not consecutive:
-        (np.array([1, 1, 3, 3]), ValueError),
-        # Less labels than samples:
-        (np.array([1, 2, 2]), ValueError),
+        ([1, 1, 2, 2], TypeError, "numpy array"),
+        (np.array([1.0, 1.0, 2.0, 2.0]), TypeError, "must be integers"),
+        (np.array([0, 0, 1, 1]), ValueError, "starting from 1"),
+        (np.array([1, 1, 3, 3]), ValueError, "consecutive integers"),
+        (np.array([1, 2, 2]), ValueError, "one label per sample"),
     ],
+    ids=["list", "non-integer", "zero-based", "gap", "too-few"],
 )
-def test_fit_validates_labels(labels, error):
-    signals, _ = small_training_data()
+def test_fit_validates_labels(small_training_data, labels, error, message):
+    signals, _ = small_training_data
     model = DictionaryLRSDL(k=1, k0=0)
-    with pytest.raises(error):
+    with pytest.raises(error, match=message):
         model.fit(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
 
 
