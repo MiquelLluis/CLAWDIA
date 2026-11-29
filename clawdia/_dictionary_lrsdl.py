@@ -433,7 +433,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         X = np.asarray(X)
         if X.ndim != 2:
             raise ValueError("'X' must be a 2d-array")
-        if not hasattr(self, 'D'):
+        if getattr(self, 'D', None) is None:
             raise RuntimeError("the dictionary must be fitted before prediction")
         if isinstance(offset, (bool, np.bool_)) or not isinstance(
             offset, (int, np.integer)
