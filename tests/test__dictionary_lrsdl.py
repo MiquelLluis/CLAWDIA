@@ -6,22 +6,21 @@ from clawdia.dictionaries import DictionaryLRSDL
 
 
 @pytest.fixture(scope="module")
-def reference_population():
-    n_samples = 100
-    n_features = 20
-    samples_per_class = n_samples // 2
-    rng = np.random.default_rng(1048596)
-    times = np.linspace(0, 1, n_features)
+def lrsdl_reference_config(data_dir):
+    path = data_dir / "_dictionary_lrsdl" / "generate_LRSDL_reference_model.json"
+    with path.open(encoding="utf-8") as config:
+        cfg = json.load(config)
+    cfg["files"] = {
+        name: path.parent / filename for name, filename in cfg["files"].items()
+    }
+    return cfg
 
-    signals = np.ones((n_samples, n_features), dtype=float)
-    for i in range(samples_per_class):
-        frequency = rng.uniform(2, 5)
-        signals[i] *= np.sin(frequency * 2 * np.pi * times)
-    for i in range(samples_per_class, n_samples):
-        frequency = rng.uniform(5, 8)
-        signals[i] *= np.sin(frequency * 2 * np.pi * times)
-    labels = np.repeat([1, 2], samples_per_class)
-    return signals, labels
+
+@pytest.fixture
+def reference_populations(lrsdl_reference_config):
+    """Load the archived training and held-out test signals."""
+    with np.load(lrsdl_reference_config["files"]["populations"]) as populations:
+        return populations["training"], populations["test"], populations["labels"]
 
 
 @pytest.fixture(scope="module")
