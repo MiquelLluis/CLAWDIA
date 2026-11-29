@@ -84,7 +84,6 @@ import numpy as np
 from clawdia import lib
 from clawdia.dictionaries import DictionarySpams
 
-
 REFERENCE_DIR = Path(__file__).resolve().parent
 DATA_DIR = REFERENCE_DIR.parent
 CONFIG_PATH = Path(__file__).resolve().with_suffix(".json")
