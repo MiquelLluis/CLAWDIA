@@ -43,6 +43,7 @@ def controlled_model():
     return model
 
 
+@pytest.fixture
 def small_training_data():
     signals = np.array(
         [
