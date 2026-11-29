@@ -95,24 +95,22 @@ def test_fit_validates_signal_shape_and_atom_length():
 
 
 def test_fit_extracts_exact_windows_and_labels():
-    signals, labels = small_training_data()
-    model = DictionaryLRSDL(
-        k=1, k0=0,
-    )
+    signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
+    labels = np.array([2, 1])
+    model = DictionaryLRSDL(k=1, k0=0)
     model.fit(
         signals,
         y_true=labels,
         l_atoms=2,
         iterations=1,
-        step=2,
+        step=1,
         random_seed=7,
     )
 
-    expected = np.vstack(
-        [signal.reshape(3, 2) for signal in signals]
-    )
+    # The class-1 signal starts second but its overlapping windows come first.
+    expected = [[4, 3], [3, 2], [2, 1], [0, 1], [1, 2], [2, 3]]
     np.testing.assert_array_equal(model.Y.T, expected)
-    np.testing.assert_array_equal(model.Y_range, [0, 6, 12])
+    np.testing.assert_array_equal(model.Y_range, [0, 3, 6])
 
 
 def test_threshold_filtering_retains_only_relative_high_energy_windows():
