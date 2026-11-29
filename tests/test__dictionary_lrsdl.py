@@ -137,27 +137,32 @@ def test_fit_keeps_only_windows_above_per_signal_norm_cutoff():
     np.testing.assert_array_equal(model.Y_range, [0, 2, 5])
 
 
+@pytest.mark.parametrize(
+    "class_2_signal, retained_count",
+    [
+        pytest.param([0, 4, 0, 1, 0, 2, 0, 1], 1, id="one-window-remains"),
+        pytest.param(np.zeros(8), 0, id="class-disappears"),
+    ],
+)
 def test_threshold_filtering_reports_effective_class_shortage(
-    reference_population,
+    class_2_signal, retained_count
 ):
-    signals, labels = reference_population
-    model = DictionaryLRSDL(k=4, k0=4)
-    # A 15-sample window with step 20 leaves the final 5 samples unused. With
-    # threshold=1, the strict relative cutoff rejects every extracted window,
-    # leaving class 1 with no samples from which to learn its four atoms.
-    with pytest.warns(RuntimeWarning, match="last 5 bins"):
-        with pytest.raises(
-            ValueError,
-            match=r"class 1 has 0 < k=4",
-        ):
-            model.fit(
-                signals,
-                y_true=labels,
-                l_atoms=15,
-                iterations=1,
-                step=20,
-                threshold=1,
-            )
+    signals = np.array(
+        [[4.0, 0.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0],  # Class 1 signal
+         class_2_signal]
+    )
+    model = DictionaryLRSDL(k=2, k0=0)
+    # Class 1 keeps all four windows.
+    # Class 2 still needs two of its own windows after filtering.
+    with pytest.raises(ValueError, match=rf"class 2 has {retained_count} < k=2"):
+        model.fit(
+            signals,
+            y_true=np.array([1, 2]),
+            l_atoms=2,
+            iterations=1,
+            step=2,
+            threshold=0.5,
+        )
 
 
 def test_seeded_fit_does_not_change_global_numpy_random_state():
