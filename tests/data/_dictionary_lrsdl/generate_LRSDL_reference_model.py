@@ -1,3 +1,42 @@
+"""Generate the LRSDL model and held-out predictions for the reference tests.
+
+The benchmark uses synthetic sine waves grouped into classes by frequency band.
+The reference tests replay the same populations to check seeded training and
+classification against the archived results.
+
+Command-line usage
+------------------
+python generate_LRSDL_reference_model.py [--output-dir DIRECTORY]
+
+--output-dir DIRECTORY
+    Destination for the two reference files. Defaults to this script's
+    directory. The script creates missing directories and overwrites existing
+    reference files. Use a separate directory to generate candidates for review.
+-h, --help
+    Show this documentation and the available options, then exit.
+
+Inputs
+------
+generate_LRSDL_reference_model.json
+    Generation cfg.
+
+Outputs
+-------
+LRSDL_reference_model.npz
+    The fitted dictionary and its training state. The seeded training test
+    compares the newly fitted atoms with this model.
+LRSDL_reference_model_test.txt
+    Two columns containing the predicted class label and loss for each signal
+    in the held-out test population, in input order.
+
+Workflow
+--------
+Read the configuration and draw the training, validation, and test populations
+in that order from one seeded random generator. Fit the dictionary on the first
+population, report accuracy on the second and third, and save the model and
+the predictions and losses for the third population.
+"""
+
 from pathlib import Path
 
 import numpy as np
