@@ -1,5 +1,10 @@
+import json
+
 import numpy as np
 import pytest
+from dictol.LRSDL import LRSDL
+
+from clawdia.dictionaries import DictionaryLRSDL, load
 
 from clawdia import dictionaries
 from clawdia.dictionaries import DictionaryLRSDL
@@ -24,10 +29,8 @@ def reference_populations(lrsdl_reference_config):
 
 
 @pytest.fixture(scope="module")
-def reference_model(data_dir):
-    return dictionaries.load(
-        data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model.npz"
-    )
+def reference_model(lrsdl_reference_config):
+    return load(lrsdl_reference_config["files"]["model"])
 
 
 @pytest.fixture
