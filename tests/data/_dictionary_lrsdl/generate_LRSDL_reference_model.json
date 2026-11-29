@@ -1,0 +1,37 @@
+{
+  "files": {
+    "populations": "LRSDL_reference_populations.npz",
+    "model": "LRSDL_reference_model.npz",
+    "predictions": "LRSDL_reference_model_test.txt"
+  },
+  "population": {
+    "random_seed": 1048596,
+    "samples_per_class": 50,
+    "features_per_signal": 20,
+    "time_range": [0, 1],
+    "frequency_bands": [[2, 5], [5, 8]]
+  },
+  "initialisation": {
+    "lambd": 0.01,
+    "lambd2": 0.01,
+    "eta": 0.0001,
+    "k": 4,
+    "k0": 4,
+    "updateX_iters": 100,
+    "updateD_iters": 100
+  },
+  "training": {
+    "l_atoms": 15,
+    "iterations": 100,
+    "step": 20,
+    "threshold": 0,
+    "random_seed": 1048596,
+    "verbose": true,
+    "show_after": 10
+  },
+  "prediction": {
+    "threshold": 0,
+    "offset": 0,
+    "with_losses": true
+  }
+}
