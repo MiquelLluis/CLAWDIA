@@ -221,8 +221,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         - Split the input data `X` into sliding windows of length `l_atoms`.
         - Use the entire input as a single window.
-        - Discard training windows whose L2-norm is below a specified
-          threshold.
+        - Discard training windows whose L2-norm is at or below a specified
+          relative threshold.
 
         The splitting behavior depends on the `step` parameter. If `step` is
         `None`, the entire input is treated as a single window. Otherwise,
@@ -253,7 +253,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         threshold : float, optional
             L2-norm threshold (relative to the maximum L2-norm in each strain).
-            Training windows with L2-norm below this value will be discarded.
+            Training windows with L2-norm at or below the resulting cutoff are
+            discarded.
             Default is 0 (only null arrays are discarded).
 
         random_seed : int, optional
@@ -408,9 +409,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             Input signals, with equal or more samples than the atoms'.
 
         threshold : float, optional
-            Loss threshold ABOVE which signals will be marked as "unknown" class,
-            which corresponds to the label value -1.
-            Zero by default, all signals will be classified.
+            Signals with a loss at or above this threshold are assigned the
+            "unknown" class label -1. A threshold of zero disables rejection.
 
         offset : int, optional
             Index i0 at which to crop the input signals X.
