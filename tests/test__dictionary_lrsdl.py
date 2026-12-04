@@ -165,28 +165,39 @@ def test_threshold_filtering_reports_effective_class_shortage(
         )
 
 
-def test_seeded_fit_does_not_change_global_numpy_random_state():
-    signals, labels = small_training_data()
-    model = DictionaryLRSDL(
-        k=1, k0=0,
-    )
+@pytest.mark.parametrize("backend_fails", [False, True], ids=["success", "failure"])
+def test_seeded_fit_does_not_change_global_numpy_random_state(
+    small_training_data, monkeypatch, backend_fails
+):
+    signals, labels = small_training_data
 
-    # Dictol uses NumPy's legacy global RNG set function.
-    # CLAWDIA seeds it during fitting for reproducibility, and then must restore
-    # the caller's state so training does not change their random sequence.
-    np.random.seed(1234)
-    expected = np.random.random(5)
-    np.random.seed(1234)  # Back in time!
-    model.fit(
-        signals,
-        y_true=labels,
-        l_atoms=2,
-        iterations=1,
-        step=2,
-        random_seed=99,
-    )
-    actual = np.random.random(5)
-    np.testing.assert_array_equal(actual, expected)
+    def fail_fit(*args, **kwargs):
+        np.random.random()
+        raise RuntimeError("Dictol training failed")
+
+    if backend_fails:
+        monkeypatch.setattr(LRSDL, "fit", fail_fit)
+
+    # Dictol uses NumPy's global RNG, so fitting must restore the caller's state
+    # even if the backend draws random numbers and then raises.
+    incoming_state = np.random.get_state()
+    try:
+        model = DictionaryLRSDL(k=1, k0=0)
+        fit_options = {
+            "y_true": labels,
+            "l_atoms": 2,
+            "iterations": 1,
+            "step": 2,
+            "random_seed": 99,
+        }
+        if backend_fails:
+            with pytest.raises(RuntimeError, match="Dictol training failed"):
+                model.fit(signals, **fit_options)
+        else:
+            model.fit(signals, **fit_options)
+        np.testing.assert_equal(np.random.get_state(), incoming_state)
+    finally:
+        np.random.set_state(incoming_state)
 
 
 def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
