@@ -200,50 +200,96 @@ def test_seeded_fit_does_not_change_global_numpy_random_state(
         np.random.set_state(incoming_state)
 
 
-def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
-    minimal_model,
-):
-    # Non-unit vectors could lead to accidental in-place normalisation. This
-    # prevents future changes from dropping the copy and silently modifying input
-    # data, which could produce incorrect results that are not noticed immediately.
-    signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=float)
-    original = signals.copy()
+class TestPredict:
+    def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
+        self,
+        minimal_model,
+    ):
+        # Non-unit vectors could lead to accidental in-place normalisation. This
+        # prevents future changes from dropping the copy and silently modifying input
+        # data, which could produce incorrect results that are not noticed immediately.
+        signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=float)
+        original = signals.copy()
 
-    predictions, losses = minimal_model.predict(signals, offset=1, with_losses=True)
+        predictions, losses = minimal_model.predict(signals, offset=1, with_losses=True)
 
-    np.testing.assert_array_equal(predictions, [1, 2])
-    assert losses.shape == (2,)
-    assert np.all(np.isfinite(losses))
-    np.testing.assert_array_equal(signals, original)
-
-
-def test_predict_threshold_marks_unknown_class(controlled_model):
-    # At the time of writing this test, a signal is marked as unknown only when
-    # setting a threshold value different from zero and the model's loss falls
-    # above it. Therefore we recreate such conditions by choosing an ad-hoc
-    # threshold value that will render all predictions unknown.
-    signals = np.eye(2)
-    _, losses = controlled_model.predict(signals, with_losses=True)
-    threshold = np.nextafter(losses.min(), 0)
-    predictions = controlled_model.predict(signals, threshold=threshold)
-    np.testing.assert_array_equal(predictions, [-1, -1])
+        np.testing.assert_array_equal(predictions, [1, 2])
+        assert losses.shape == (2,)
+        assert np.all(np.isfinite(losses))
+        np.testing.assert_array_equal(signals, original)
 
 
-@pytest.mark.parametrize(
-    "signals, kwargs, message",
-    [
-        # Check several known errors are raised.
-        (np.ones(2), {}, "2d-array"),
-        (np.ones((1, 1)), {}, "enough samples"),
-        (np.zeros((1, 2)), {}, "non-zero L2 norm"),
-        (np.ones((1, 2)), {"offset": -1}, "non-negative"),
-    ],
-)
-def test_predict_rejects_invalid_inputs(
-    controlled_model, signals, kwargs, message
-):
-    with pytest.raises((ValueError, RuntimeError), match=message):
-        controlled_model.predict(signals, **kwargs)
+    def test_predict_threshold_marks_unknown_class(self, controlled_model):
+        # At the time of writing this test, a signal is marked as unknown only when
+        # setting a threshold value different from zero and the model's loss falls
+        # above it. Therefore we recreate such conditions by choosing an ad-hoc
+        # threshold value that will render all predictions unknown.
+        signals = np.eye(2)
+        _, losses = controlled_model.predict(signals, with_losses=True)
+        threshold = np.nextafter(losses.min(), 0)
+        predictions = controlled_model.predict(signals, threshold=threshold)
+        np.testing.assert_array_equal(predictions, [-1, -1])
+
+
+    @pytest.mark.parametrize(
+        "signals, kwargs, message",
+        [
+            # Check several known errors are raised.
+            (np.ones(2), {}, "2d-array"),
+            (np.ones((1, 1)), {}, "enough samples"),
+            (np.zeros((1, 2)), {}, "non-zero L2 norm"),
+            (np.ones((1, 2)), {"offset": -1}, "non-negative"),
+        ],
+    )
+    def test_predict_rejects_invalid_inputs(
+        self,
+        controlled_model, signals, kwargs, message
+    ):
+        with pytest.raises((ValueError, RuntimeError), match=message):
+            controlled_model.predict(signals, **kwargs)
+
+    @pytest.mark.integration
+    @pytest.mark.reference
+    def test_reference_model_classifies_separated_frequency_population(
+        self,
+        reference_model, data_dir
+    ):
+        """Reproduce the reference script's third seeded population and predictions."""
+        rng = np.random.default_rng(1048596)
+        n_samples = 100
+        n_features = 20
+        samples_per_class = 50
+        times = np.linspace(0, 1, n_features)
+
+        def generate():
+            signals = np.ones((n_samples, n_features), dtype=float)
+            for i in range(samples_per_class):
+                frequency = rng.uniform(2, 5)
+                signals[i] *= np.sin(frequency * 2 * np.pi * times)
+            for i in range(samples_per_class, n_samples):
+                frequency = rng.uniform(5, 8)
+                signals[i] *= np.sin(frequency * 2 * np.pi * times)
+            return signals
+
+        # The reference script generated training and validation populations before
+        # recording predictions for the third population from the same RNG instance.
+        generate()
+        generate()
+        test_signals = generate()
+        original = test_signals.copy()
+        labels = np.repeat([1, 2], samples_per_class)
+        expected = np.loadtxt(
+            data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model_test.txt"
+        )
+
+        predictions, losses = reference_model.predict(
+            test_signals, with_losses=True
+        )
+
+        assert np.mean(predictions == labels) >= 0.95
+        np.testing.assert_array_equal(predictions, expected[:, 0])
+        np.testing.assert_allclose(losses, expected[:, 1], rtol=1e-12, atol=1e-12)
+        np.testing.assert_array_equal(test_signals, original)
 
 
 @pytest.mark.integration
@@ -273,46 +319,3 @@ def test_seeded_training_matches_reference_model(
     assert model.t_train > 0
     np.testing.assert_allclose(model.D, reference_model.D, rtol=0, atol=1e-6)
     np.testing.assert_allclose(model.D0, reference_model.D0, rtol=0, atol=1e-6)
-
-
-@pytest.mark.integration
-@pytest.mark.reference
-def test_reference_model_classifies_separated_frequency_population(
-    reference_model, data_dir
-):
-    """Reproduce the reference script's third seeded population and predictions."""
-    rng = np.random.default_rng(1048596)
-    n_samples = 100
-    n_features = 20
-    samples_per_class = 50
-    times = np.linspace(0, 1, n_features)
-
-    def generate():
-        signals = np.ones((n_samples, n_features), dtype=float)
-        for i in range(samples_per_class):
-            frequency = rng.uniform(2, 5)
-            signals[i] *= np.sin(frequency * 2 * np.pi * times)
-        for i in range(samples_per_class, n_samples):
-            frequency = rng.uniform(5, 8)
-            signals[i] *= np.sin(frequency * 2 * np.pi * times)
-        return signals
-
-    # The reference script generated training and validation populations before
-    # recording predictions for the third population from the same RNG instance.
-    generate()
-    generate()
-    test_signals = generate()
-    original = test_signals.copy()
-    labels = np.repeat([1, 2], samples_per_class)
-    expected = np.loadtxt(
-        data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model_test.txt"
-    )
-
-    predictions, losses = reference_model.predict(
-        test_signals, with_losses=True
-    )
-
-    assert np.mean(predictions == labels) >= 0.95
-    np.testing.assert_array_equal(predictions, expected[:, 0])
-    np.testing.assert_allclose(losses, expected[:, 1], rtol=1e-12, atol=1e-12)
-    np.testing.assert_array_equal(test_signals, original)
