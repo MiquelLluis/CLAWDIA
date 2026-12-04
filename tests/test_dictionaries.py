@@ -73,6 +73,22 @@ def lrsdl_model(request):
 
 
 def _assert_state_value_equal(expected, actual):
+    """Compare two model-state values recursively, requiring exact types.
+
+    NumPy arrays must match in
+    - shape,
+    - dtype,
+    - C- and Fortran-contiguity flags, and
+    - element values.
+    
+    Dictionaries must have the same keys, and their corresponding values are
+    checked recursively.
+    
+    Lists and tuples must have the same length, and their items are checked
+    recursively in order.
+    
+    Other values are compared with ordinary equality.
+    """
     assert type(actual) is type(expected)
     if isinstance(expected, np.ndarray):
         assert actual.shape == expected.shape
@@ -93,12 +109,23 @@ def _assert_state_value_equal(expected, actual):
 
 
 def _assert_attribute_state_equal(expected, actual):
+    """Compare two instance dictionaries from vars(), key by key.
+
+    The keys are attribute names. Compare the value at each key with
+    the recursive helper, which handles it according to its type.
+    """
     assert actual.keys() == expected.keys()
-    for attribute in expected:
-        _assert_state_value_equal(expected[attribute], actual[attribute])
+    for key in expected:
+        _assert_state_value_equal(expected[key], actual[key])
 
 
 def _round_trip(model, destination):
+    """Save and reload a model, then return the restored instance.
+
+    Copy the source attributes before saving to check that saving leaves them
+    intact. Verify that loading restores the exact model type and complete
+    attribute state.
+    """
     before_save = copy.deepcopy(vars(model))
     dictionaries.save(destination, model)
     _assert_attribute_state_equal(before_save, vars(model))
