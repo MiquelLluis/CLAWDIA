@@ -249,36 +249,26 @@ class TestRoundTrip:
 
 
 class TestLegacyLoad:
-    def test_restores_spams_orientation_and_defaults(self, tmp_path, capsys):
+    @pytest.mark.integration
+    def test_restores_spams_orientation_and_defaults(
+        self, tmp_path, capsys, spams_model, spams_training_patches
+    ):
         """Restore the orientation and missing defaults of a legacy SPAMS archive."""
-        components = SPAMS_INITIAL * 0.5
-        legacy_state = {
-            "dict_init": np.asfortranarray(SPAMS_INITIAL.T),
-            "components": np.asfortranarray(components.T),
-            "model": None,
-            "a_length": 2,
-            "d_size": 3,
-            "lambda1": 0.1,
-            "batch_size": 2,
-            "n_iter": 2,
-            "t_train": 0.25,
-            "trained": True,
-            "n_train": 6,
-            "mode_traindl": 0,
-            "mode_lasso": 2,
-            "identifier": "legacy",
-        }
+        spams_model.train(spams_training_patches, verbose=False, threads=1)
+
+        legacy_state = vars(spams_model).copy()
+        legacy_state["dict_init"] = np.asfortranarray(spams_model.dict_init.T)
+        legacy_state["components"] = np.asfortranarray(spams_model.components.T)
+        legacy_state.pop("modeD_traindl")
         destination = tmp_path / "legacy-spams.npz"
         np.savez(destination, **legacy_state)
+        capsys.readouterr()
 
         restored = dictionaries.load(destination)
 
         assert capsys.readouterr().out == ""
         assert isinstance(restored, dictionaries.DictionarySpams)
-        np.testing.assert_array_equal(restored.dict_init, SPAMS_INITIAL)
-        np.testing.assert_array_equal(restored.components, components)
-        assert restored.dict_init.flags.c_contiguous
-        assert restored.components.flags.c_contiguous
+        _assert_attribute_state_equal(vars(spams_model), vars(restored))
         assert restored.modeD_traindl == 0
 
 
