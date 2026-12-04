@@ -266,16 +266,27 @@ class TestPredict:
         np.testing.assert_array_equal(signals, original)
 
 
-    def test_threshold_marks_unknown_class(self, controlled_model):
-        # At the time of writing this test, a signal is marked as unknown only when
-        # setting a threshold value different from zero and the model's loss falls
-        # above it. Therefore we recreate such conditions by choosing an ad-hoc
-        # threshold value that will render all predictions unknown.
-        signals = np.eye(2)
-        _, losses = controlled_model.predict(signals, with_losses=True)
-        threshold = np.nextafter(losses.min(), 0)
-        predictions = controlled_model.predict(signals, threshold=threshold)
-        np.testing.assert_array_equal(predictions, [-1, -1])
+    def test_threshold_marks_unknown_class(self, minimal_model):
+        """Keep predictions below the loss cutoff; reject losses at or above it.
+
+        First verify the unthresholded labels and analytical losses for two
+        signals. Then place the cutoff between the losses and exactly at the
+        higher loss. In both cases, the lower-loss signal keeps its class and
+        the higher-loss signal is labelled unknown (-1).
+        """
+        signals = np.array([[1.0, 0.0], [3.0, 4.0]])
+        predictions, losses = minimal_model.predict(signals, with_losses=True)
+
+        # The second signal normalises to (0.6, 0.8). For its best atom, the
+        # objective is 0.5 * 0.6² + λ * 0.8 - λ²/2 = 0.18795 at λ = 0.01.
+        np.testing.assert_array_equal(predictions, [1, 2])
+        np.testing.assert_allclose(
+            losses, [0.00995, 0.18795], rtol=0, atol=ANALYTICAL_LOSS_ATOL
+        )
+        # Use the computed loss for the equality case to avoid rounding the cutoff.
+        for threshold in (0.1, losses[1]):
+            predictions = minimal_model.predict(signals, threshold=threshold)
+            np.testing.assert_array_equal(predictions, [1, -1])
 
 
     @pytest.mark.parametrize(
