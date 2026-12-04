@@ -13,7 +13,7 @@ import numpy as np
 from ._dictionary_lrsdl import DictionaryLRSDL
 from ._dictionary_spams import DictionarySpams
 
-__all__ = ['DictionarySpams', 'DictionaryLRSDL', 'load', 'save']
+__all__ = ['DictionaryLRSDL', 'DictionarySpams', 'load', 'save']
 
 
 def load(file):
