@@ -148,11 +148,19 @@ def _round_trip(model, destination):
 
 
 class TestRoundTrip:
-    @pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
-    def test_preserves_untrained_spams_state(self, tmp_path, initialisation):
-        """Preserve untrained SPAMS state from both supported initialisation paths."""
-        model = _make_spams(initialisation)
-        restored = _round_trip(model, tmp_path / f"spams-{initialisation}.npz")
+    @pytest.mark.parametrize(
+        "spams_model",
+        [
+            "overcomplete_atoms",
+            "overcomplete_pool",
+            "square_atoms",
+            "undercomplete_atoms",
+        ],
+        indirect=True,
+    )
+    def test_preserves_untrained_spams_state(self, tmp_path, spams_model):
+        """Preserve both initialisation paths and round-trip non-overcomplete dictionaries."""
+        restored = _round_trip(spams_model, tmp_path / "spams.npz")
 
         assert restored.trained is False
         assert restored.model is None
