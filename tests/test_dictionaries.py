@@ -174,32 +174,35 @@ class TestRoundTrip:
 
 
     @pytest.mark.integration
-    @pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
-    def test_preserves_spams_continuation_state(self, tmp_path, initialisation):
-        """Preserve real SPAMS training state and use it for a warm start."""
-        model = _make_spams(initialisation)
-        model.train(SPAMS_TRAINING_PATCHES, verbose=False, threads=1)
+    @pytest.mark.parametrize(
+        "spams_model", ["overcomplete_atoms", "overcomplete_pool"], indirect=True
+    )
+    def test_preserves_spams_continuation_state(
+        self, tmp_path, spams_model, spams_training_patches
+    ):
+        """Resume SPAMS training with the same numerical result after loading."""
+        spams_model.train(spams_training_patches, verbose=False, threads=1)
 
-        restored = _round_trip(
-            model, tmp_path / f"spams-trained-{initialisation}.npz"
-        )
+        restored = _round_trip(spams_model, tmp_path / "spams-trained.npz")
 
         assert restored.trained is True
-        assert restored.n_train == len(SPAMS_TRAINING_PATCHES)
+        assert restored.n_train == len(spams_training_patches)
         assert restored.t_train > 0
         assert restored.model.keys() == {"A", "B", "iter"}
 
-        previous_iterations = restored.n_iter
-        restored.train(
-            SPAMS_TRAINING_PATCHES,
-            n_iter=1,
-            warm_start=True,
-            verbose=False,
-            threads=1,
-        )
-        assert restored.n_iter == previous_iterations + 1
-        assert restored.model["iter"] == previous_iterations + 1
-
+        expected_iterations = spams_model.n_iter + 1
+        # SPAMS seeds training internally. One thread keeps the updates deterministic.
+        for candidate in (spams_model, restored):
+            candidate.train(
+                spams_training_patches,
+                n_iter=1,
+                warm_start=True,
+                verbose=False,
+                threads=1,
+            )
+            assert candidate.n_iter == candidate.model["iter"] == expected_iterations
+        _assert_state_value_equal(spams_model.components, restored.components)
+        _assert_state_value_equal(spams_model.model, restored.model)
 
     @pytest.mark.parametrize("k0", [0, 1])
     def test_preserves_untrained_lrsdl_state(self, tmp_path, k0):
