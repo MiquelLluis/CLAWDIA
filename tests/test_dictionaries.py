@@ -215,34 +215,37 @@ class TestRoundTrip:
 
 
     @pytest.mark.integration
-    @pytest.mark.parametrize("k0", [0, 1])
-    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, k0):
+    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, lrsdl_model):
         """Preserve fitted LRSDL state and predictions for both dictionary forms."""
-        model = _make_lrsdl(k0)
-        model.fit(
-            LRSDL_TRAINING_SIGNALS,
-            y_true=LRSDL_TRAINING_LABELS,
+        signals = np.array(
+            [
+                [1.0, 0.0, 0.5, 0.0, 0.25, 0.0],
+                [0.8, 0.0, 0.4, 0.0, 0.2,  0.0],
+                [0.0, 1.0, 0.0, 0.5, 0.0,  0.25],
+                [0.0, 0.8, 0.0, 0.4, 0.0,  0.2],
+            ]
+        )  # fmt: skip
+        labels = np.array([1, 1, 2, 2])
+        lrsdl_model.fit(
+            signals,
+            y_true=labels,
             l_atoms=2,
             iterations=1,
             step=2,
             random_seed=7,
         )
-        predictions, losses = model.predict(
-            LRSDL_TRAINING_SIGNALS, with_losses=True
-        )
+        predictions, losses = lrsdl_model.predict(signals, with_losses=True)
 
-        restored = _round_trip(model, tmp_path / f"lrsdl-trained-k0-{k0}.npz")
-        restored_predictions, restored_losses = restored.predict(
-            LRSDL_TRAINING_SIGNALS, with_losses=True
-        )
+        restored = _round_trip(lrsdl_model, tmp_path / "lrsdl-trained.npz")
+        restored_predictions, restored_losses = restored.predict(signals, with_losses=True)
 
         assert restored.t_train > 0
         assert isinstance(restored.D_range, list)
         assert isinstance(restored.Y_range, list)
         np.testing.assert_array_equal(restored_predictions, predictions)
-        np.testing.assert_allclose(
-            restored_losses, losses, rtol=0, atol=1e-12
-        )
+        # The same solver receives identical inputs and fitted state after
+        # loading.
+        np.testing.assert_array_equal(restored_losses, losses)
 
 
 class TestLegacyLoad:
