@@ -23,7 +23,7 @@ dependencies = [
     "matplotlib>=3.9.1",
     "numpy<2",
     "scipy",
-    "setuptools<82",
+    "setuptools<81",
     "spams-bin>=2.6.5.4",
     "tqdm"
 ]
