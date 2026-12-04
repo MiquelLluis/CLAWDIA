@@ -8,15 +8,26 @@ from clawdia import dictionaries
 
 @pytest.fixture
 def spams_model(request):
-    """Build a new SPAMS model, defaulting to explicit atoms."""
-    initialisation = getattr(request, "param", "explicit")
+    """Build a SPAMS model for the requested atom source and dictionary shape.
+
+    Supported values for `request.param` are
+
+    - `"overcomplete_atoms"` for three supplied atoms of length two.
+    - `"overcomplete_pool"` for three atoms of length two sampled from a signal
+      pool.
+    - `"square_atoms"` for two supplied atoms of length two.
+    - `"undercomplete_atoms"` for two supplied atoms of length three.
+
+    The fixture defaults to `"overcomplete_atoms"` for unparametrized tests.
+    """
+    case = getattr(request, "param", "overcomplete_atoms")
     kwargs = {
         "lambda1": 0.1,
         "batch_size": 2,
         "n_iter": 2,
-        "identifier": f"round-trip-{initialisation}",
+        "identifier": f"round-trip-{case}",
     }
-    if initialisation == "signal_pool":
+    if case == "overcomplete_pool":
         signal_pool = np.array(
             [
                 [1.0, 0.2, 0.8, 0.4, 0.6, 0.3],
@@ -32,13 +43,13 @@ def spams_model(request):
         )
     overcomplete_atoms = [[1.0, 0.0], [0.0, 1.0], [2**-0.5, 2**-0.5]]
     initial_atoms = {
-        "explicit": overcomplete_atoms,
-        "square": overcomplete_atoms[1:],
-        "undercomplete": [[1.0, 0.0, 0.0], [0.6, 0.8, 0.0]],
+        "overcomplete_atoms": overcomplete_atoms,
+        "square_atoms": overcomplete_atoms[1:],
+        "undercomplete_atoms": [[1.0, 0.0, 0.0], [0.6, 0.8, 0.0]],
     }
     return dictionaries.DictionarySpams(
-        dict_init=np.array(initial_atoms[initialisation]),
-        ignore_completeness=initialisation in ("square", "undercomplete"),
+        dict_init=np.array(initial_atoms[case]),
+        ignore_completeness=case in ("square_atoms", "undercomplete_atoms"),
         **kwargs,
     )
 
