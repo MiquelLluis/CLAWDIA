@@ -58,150 +58,182 @@ def small_training_data():
     return signals, labels
 
 
-@pytest.mark.parametrize(
-    "labels, error, message",
-    [
-        ([1, 1, 2, 2], TypeError, "numpy array"),
-        (np.array([1.0, 1.0, 2.0, 2.0]), TypeError, "must be integers"),
-        (np.array([0, 0, 1, 1]), ValueError, "starting from 1"),
-        (np.array([1, 1, 3, 3]), ValueError, "consecutive integers"),
-        (np.array([1, 2, 2]), ValueError, "one label per sample"),
-    ],
-    ids=["list", "non-integer", "zero-based", "gap", "too-few"],
-)
-def test_fit_validates_labels(small_training_data, labels, error, message):
-    signals, _ = small_training_data
-    model = DictionaryLRSDL(k=1, k0=0)
-    with pytest.raises(error, match=message):
-        model.fit(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
-
-
-def test_fit_validates_signal_shape_and_atom_length():
-    model = DictionaryLRSDL(k=1, k0=0)
-    with pytest.raises(ValueError, match="2d-array"):
-        model.fit(
-            np.ones(4),
-            y_true=np.array([1]),
-            l_atoms=2,
-            iterations=1,
-        )
-    with pytest.raises(ValueError, match="at least 'l_atoms'"):
-        model.fit(
-            np.ones((2, 2)),
-            y_true=np.array([1, 1]),
-            l_atoms=3,
-            iterations=1,
-        )
-
-
-def test_fit_extracts_exact_windows_and_labels():
-    signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
-    labels = np.array([2, 1])
-    model = DictionaryLRSDL(k=1, k0=0)
-    model.fit(
-        signals,
-        y_true=labels,
-        l_atoms=2,
-        iterations=1,
-        step=1,
-        random_seed=7,
-    )
-
-    # The class-1 signal starts second but its overlapping windows come first.
-    expected = [[4, 3], [3, 2], [2, 1], [0, 1], [1, 2], [2, 3]]
-    np.testing.assert_array_equal(model.Y.T, expected)
-    np.testing.assert_array_equal(model.Y_range, [0, 3, 6])
-
-
-def test_fit_keeps_only_windows_above_per_signal_norm_cutoff():
-    signals = np.array(
+class TestFit:
+    @pytest.mark.parametrize(
+        "labels, error, message",
         [
-            [100.0,  0.0, 51.0,  0.0, 50.0,  0.0, 49.0, 0.0],  # Max: 100
-            [  0.0, 20.0,  0.0, 12.0,  0.0, 11.0,  0.0, 9.0],  # Max: 20
-        ]
-    )  # fmt: skip
-    labels = np.array([1, 2])
-    model = DictionaryLRSDL(k=1, k0=0)
-    model.fit(
-        signals,
-        y_true=labels,
-        l_atoms=2,
-        iterations=1,  # no actual training
-        step=2,
-        threshold=0.5,
-        random_seed=3,
+            ([1, 1, 2, 2], TypeError, "numpy array"),
+            (np.array([1.0, 1.0, 2.0, 2.0]), TypeError, "must be integers"),
+            (np.array([0, 0, 1, 1]), ValueError, "starting from 1"),
+            (np.array([1, 1, 3, 3]), ValueError, "consecutive integers"),
+            (np.array([1, 2, 2]), ValueError, "one label per sample"),
+        ],
+        ids=["list", "non-integer", "zero-based", "gap", "too-few"],
     )
-    # The signals' cutoffs are 50 and 10 respectively.
-    expected = [[100, 0], [51, 0], [0, 20], [0, 12], [0, 11]]
-    np.testing.assert_array_equal(model.Y.T, expected)
-    np.testing.assert_array_equal(model.Y_range, [0, 2, 5])
+    def test_validates_labels(self, small_training_data, labels, error, message):
+        signals, _ = small_training_data
+        model = DictionaryLRSDL(k=1, k0=0)
+        with pytest.raises(error, match=message):
+            model.fit(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
 
 
-@pytest.mark.parametrize(
-    "class_2_signal, retained_count",
-    [
-        pytest.param([0, 4, 0, 1, 0, 2, 0, 1], 1, id="one-window-remains"),
-        pytest.param(np.zeros(8), 0, id="class-disappears"),
-    ],
-)
-def test_threshold_filtering_reports_effective_class_shortage(
-    class_2_signal, retained_count
-):
-    signals = np.array(
-        [[4.0, 0.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0],  # Class 1 signal
-         class_2_signal]
-    )
-    model = DictionaryLRSDL(k=2, k0=0)
-    # Class 1 keeps all four windows.
-    # Class 2 still needs two of its own windows after filtering.
-    with pytest.raises(ValueError, match=rf"class 2 has {retained_count} < k=2"):
+    def test_validates_signal_shape_and_atom_length(self):
+        model = DictionaryLRSDL(k=1, k0=0)
+        with pytest.raises(ValueError, match="2d-array"):
+            model.fit(
+                np.ones(4),
+                y_true=np.array([1]),
+                l_atoms=2,
+                iterations=1,
+            )
+        with pytest.raises(ValueError, match="at least 'l_atoms'"):
+            model.fit(
+                np.ones((2, 2)),
+                y_true=np.array([1, 1]),
+                l_atoms=3,
+                iterations=1,
+            )
+
+
+    def test_extracts_exact_windows_and_labels(self):
+        signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
+        labels = np.array([2, 1])
+        model = DictionaryLRSDL(k=1, k0=0)
         model.fit(
             signals,
-            y_true=np.array([1, 2]),
+            y_true=labels,
             l_atoms=2,
             iterations=1,
-            step=2,
-            threshold=0.5,
+            step=1,
+            random_seed=7,
         )
 
+        # The class-1 signal starts second but its overlapping windows come first.
+        expected = [[4, 3], [3, 2], [2, 1], [0, 1], [1, 2], [2, 3]]
+        np.testing.assert_array_equal(model.Y.T, expected)
+        np.testing.assert_array_equal(model.Y_range, [0, 3, 6])
 
-@pytest.mark.parametrize("backend_fails", [False, True], ids=["success", "failure"])
-def test_seeded_fit_does_not_change_global_numpy_random_state(
-    small_training_data, monkeypatch, backend_fails
-):
-    signals, labels = small_training_data
 
-    def fail_fit(*args, **kwargs):
-        np.random.random()
-        raise RuntimeError("Dictol training failed")
-
-    if backend_fails:
-        monkeypatch.setattr(LRSDL, "fit", fail_fit)
-
-    # Dictol uses NumPy's global RNG, so fitting must restore the caller's state
-    # even if the backend draws random numbers and then raises.
-    incoming_state = np.random.get_state()
-    try:
+    def test_keeps_only_windows_above_per_signal_norm_cutoff(self):
+        signals = np.array(
+            [
+                [100.0,  0.0, 51.0,  0.0, 50.0,  0.0, 49.0, 0.0],  # Max: 100
+                [  0.0, 20.0,  0.0, 12.0,  0.0, 11.0,  0.0, 9.0],  # Max: 20
+            ]
+        )  # fmt: skip
+        labels = np.array([1, 2])
         model = DictionaryLRSDL(k=1, k0=0)
-        fit_options = {
-            "y_true": labels,
-            "l_atoms": 2,
-            "iterations": 1,
-            "step": 2,
-            "random_seed": 99,
-        }
+        model.fit(
+            signals,
+            y_true=labels,
+            l_atoms=2,
+            iterations=1,  # no actual training
+            step=2,
+            threshold=0.5,
+            random_seed=3,
+        )
+        # The signals' cutoffs are 50 and 10 respectively.
+        expected = [[100, 0], [51, 0], [0, 20], [0, 12], [0, 11]]
+        np.testing.assert_array_equal(model.Y.T, expected)
+        np.testing.assert_array_equal(model.Y_range, [0, 2, 5])
+
+
+    @pytest.mark.parametrize(
+        "class_2_signal, retained_count",
+        [
+            pytest.param([0, 4, 0, 1, 0, 2, 0, 1], 1, id="one-window-remains"),
+            pytest.param(np.zeros(8), 0, id="class-disappears"),
+        ],
+    )
+    def test_threshold_filtering_reports_effective_class_shortage(
+        self,
+        class_2_signal, retained_count
+    ):
+        signals = np.array(
+            [[4.0, 0.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0],  # Class 1 signal
+             class_2_signal]
+        )
+        model = DictionaryLRSDL(k=2, k0=0)
+        # Class 1 keeps all four windows.
+        # Class 2 still needs two of its own windows after filtering.
+        with pytest.raises(ValueError, match=rf"class 2 has {retained_count} < k=2"):
+            model.fit(
+                signals,
+                y_true=np.array([1, 2]),
+                l_atoms=2,
+                iterations=1,
+                step=2,
+                threshold=0.5,
+            )
+
+
+    @pytest.mark.parametrize("backend_fails", [False, True], ids=["success", "failure"])
+    def test_restores_global_numpy_random_state_when_seeded(
+        self,
+        small_training_data, monkeypatch, backend_fails
+    ):
+        signals, labels = small_training_data
+
+        def fail_fit(*args, **kwargs):
+            np.random.random()
+            raise RuntimeError("Dictol training failed")
+
         if backend_fails:
-            with pytest.raises(RuntimeError, match="Dictol training failed"):
+            monkeypatch.setattr(LRSDL, "fit", fail_fit)
+
+        # Dictol uses NumPy's global RNG, so fitting must restore the caller's state
+        # even if the backend draws random numbers and then raises.
+        incoming_state = np.random.get_state()
+        try:
+            model = DictionaryLRSDL(k=1, k0=0)
+            fit_options = {
+                "y_true": labels,
+                "l_atoms": 2,
+                "iterations": 1,
+                "step": 2,
+                "random_seed": 99,
+            }
+            if backend_fails:
+                with pytest.raises(RuntimeError, match="Dictol training failed"):
+                    model.fit(signals, **fit_options)
+            else:
                 model.fit(signals, **fit_options)
-        else:
-            model.fit(signals, **fit_options)
-        np.testing.assert_equal(np.random.get_state(), incoming_state)
-    finally:
-        np.random.set_state(incoming_state)
+            np.testing.assert_equal(np.random.get_state(), incoming_state)
+        finally:
+            np.random.set_state(incoming_state)
+
+    @pytest.mark.integration
+    @pytest.mark.reference
+    def test_matches_reference_model_with_fixed_seed(
+        self,
+        reference_population, reference_model
+    ):
+        signals, labels = reference_population
+        model = DictionaryLRSDL(
+            lambd=0.01,
+            lambd2=0.01,
+            eta=0.0001,
+            k=4,
+            k0=4
+        )
+        with pytest.warns(RuntimeWarning, match="last 5 bins"):
+            model.fit(
+                signals,
+                y_true=labels,
+                l_atoms=15,
+                iterations=100,
+                random_seed=1048596,
+                step=20,
+                threshold=0,
+            )
+
+        assert model.t_train > 0
+        np.testing.assert_allclose(model.D, reference_model.D, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(model.D0, reference_model.D0, rtol=0, atol=1e-6)
 
 
 class TestPredict:
-    def test_predict_classifies_controlled_atoms_and_does_not_mutate_input(
+    def test_classifies_controlled_atoms_and_does_not_mutate_input(
         self,
         minimal_model,
     ):
@@ -219,7 +251,7 @@ class TestPredict:
         np.testing.assert_array_equal(signals, original)
 
 
-    def test_predict_threshold_marks_unknown_class(self, controlled_model):
+    def test_threshold_marks_unknown_class(self, controlled_model):
         # At the time of writing this test, a signal is marked as unknown only when
         # setting a threshold value different from zero and the model's loss falls
         # above it. Therefore we recreate such conditions by choosing an ad-hoc
@@ -241,7 +273,7 @@ class TestPredict:
             (np.ones((1, 2)), {"offset": -1}, "non-negative"),
         ],
     )
-    def test_predict_rejects_invalid_inputs(
+    def test_rejects_invalid_inputs(
         self,
         controlled_model, signals, kwargs, message
     ):
@@ -290,32 +322,3 @@ class TestPredict:
         np.testing.assert_array_equal(predictions, expected[:, 0])
         np.testing.assert_allclose(losses, expected[:, 1], rtol=1e-12, atol=1e-12)
         np.testing.assert_array_equal(test_signals, original)
-
-
-@pytest.mark.integration
-@pytest.mark.reference
-def test_seeded_training_matches_reference_model(
-    reference_population, reference_model
-):
-    signals, labels = reference_population
-    model = DictionaryLRSDL(
-        lambd=0.01,
-        lambd2=0.01,
-        eta=0.0001,
-        k=4,
-        k0=4
-    )
-    with pytest.warns(RuntimeWarning, match="last 5 bins"):
-        model.fit(
-            signals,
-            y_true=labels,
-            l_atoms=15,
-            iterations=100,
-            random_seed=1048596,
-            step=20,
-            threshold=0,
-        )
-
-    assert model.t_train > 0
-    np.testing.assert_allclose(model.D, reference_model.D, rtol=0, atol=1e-6)
-    np.testing.assert_allclose(model.D0, reference_model.D0, rtol=0, atol=1e-6)
