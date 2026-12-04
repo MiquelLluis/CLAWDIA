@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 
 import numpy as np
 import pytest
@@ -8,6 +9,8 @@ from clawdia.dictionaries import DictionaryLRSDL, load
 
 from clawdia import dictionaries
 from clawdia.dictionaries import DictionaryLRSDL
+# Use an absolute margin for unit-norm atoms with near-zero entries.
+REFERENCE_ATOM_ATOL = 1e-8
 
 
 @pytest.fixture(scope="module")
@@ -146,8 +149,7 @@ class TestFit:
         ],
     )
     def test_threshold_filtering_reports_effective_class_shortage(
-        self,
-        class_2_signal, retained_count
+        self, class_2_signal, retained_count
     ):
         signals = np.array(
             [[4.0, 0.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0],  # Class 1 signal
@@ -169,8 +171,7 @@ class TestFit:
 
     @pytest.mark.parametrize("backend_fails", [False, True], ids=["success", "failure"])
     def test_restores_global_numpy_random_state_when_seeded(
-        self,
-        small_training_data, monkeypatch, backend_fails
+        self, small_training_data, monkeypatch, backend_fails
     ):
         signals, labels = small_training_data
 
@@ -205,31 +206,40 @@ class TestFit:
     @pytest.mark.integration
     @pytest.mark.reference
     def test_matches_reference_model_with_fixed_seed(
-        self,
-        reference_population, reference_model
+        self, reference_populations, reference_model, reference_config
     ):
-        signals, labels = reference_population
-        model = DictionaryLRSDL(
-            lambd=0.01,
-            lambd2=0.01,
-            eta=0.0001,
-            k=4,
-            k0=4
-        )
-        with pytest.warns(RuntimeWarning, match="last 5 bins"):
-            model.fit(
-                signals,
-                y_true=labels,
-                l_atoms=15,
-                iterations=100,
-                random_seed=1048596,
-                step=20,
-                threshold=0,
-            )
+        signals, test_signals, labels = reference_populations
+        initialisation = reference_config["initialisation"]
+        training = reference_config["training"]
+        model = DictionaryLRSDL(**initialisation)
 
-        assert model.t_train > 0
-        np.testing.assert_allclose(model.D, reference_model.D, rtol=0, atol=1e-6)
-        np.testing.assert_allclose(model.D0, reference_model.D0, rtol=0, atol=1e-6)
+        # If the signal's length does not fit in an integuer number of windows
+        # the `fit` method should raise a warning. Since this behaviour depends
+        # on the particular configuration in the corresponding JSON file, here
+        # it's taken into account both possibilities.
+        atom_length = training["l_atoms"]
+        step = training["step"] if training["step"] is not None else atom_length
+        trailing = (signals.shape[1] - atom_length) % step
+        warning = (
+            pytest.warns(RuntimeWarning, match=rf"last {trailing} bins")
+            if trailing
+            else nullcontext()
+        )
+        with warning:
+            model.fit(signals, y_true=labels, **training)
+
+        expected_boundaries = np.arange(np.unique(labels).size + 1) * initialisation["k"]
+        np.testing.assert_array_equal(model.D_range, expected_boundaries)
+        np.testing.assert_allclose(
+            model.D, reference_model.D, rtol=0, atol=REFERENCE_ATOM_ATOL
+        )
+        np.testing.assert_allclose(
+            model.D0, reference_model.D0, rtol=0, atol=REFERENCE_ATOM_ATOL
+        )
+        predictions, _ = model.predict(test_signals, **reference_config["prediction"])
+        assert predictions.shape == labels.shape
+        minimum_accuracy = reference_config["acceptance"]["minimum_accuracy"]
+        assert np.mean(predictions == labels) >= minimum_accuracy
 
 
 class TestPredict:
@@ -284,7 +294,7 @@ class TestPredict:
     @pytest.mark.reference
     def test_reference_model_classifies_separated_frequency_population(
         self,
-        reference_model, data_dir
+        reference_model, data_dir, reference_config
     ):
         """Reproduce the reference script's third seeded population and predictions."""
         rng = np.random.default_rng(1048596)
@@ -318,7 +328,8 @@ class TestPredict:
             test_signals, with_losses=True
         )
 
-        assert np.mean(predictions == labels) >= 0.95
+        minimum_accuracy = reference_config["acceptance"]["minimum_accuracy"]
+        assert np.mean(predictions == labels) >= minimum_accuracy
         np.testing.assert_array_equal(predictions, expected[:, 0])
         np.testing.assert_allclose(losses, expected[:, 1], rtol=1e-12, atol=1e-12)
         np.testing.assert_array_equal(test_signals, original)
