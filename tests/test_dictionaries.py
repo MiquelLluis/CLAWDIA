@@ -41,6 +41,9 @@ def spams_model(request):
             random_state=17,
             **kwargs,
         )
+    # The last atom still has unit 1 and makes the square matrix formed by it
+    # and the second atom nonsymmetric, useful for detecting accidental
+    # transposes and such.
     overcomplete_atoms = [[1.0, 0.0], [0.0, 1.0], [2**-0.5, 2**-0.5]]
     initial_atoms = {
         "overcomplete_atoms": overcomplete_atoms,
