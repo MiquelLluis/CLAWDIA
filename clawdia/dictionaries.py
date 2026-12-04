@@ -10,9 +10,8 @@ ease of use.
 """
 import numpy as np
 
-from ._dictionary_spams import DictionarySpams
 from ._dictionary_lrsdl import DictionaryLRSDL
-
+from ._dictionary_spams import DictionarySpams
 
 __all__ = ['DictionarySpams', 'DictionaryLRSDL', 'load', 'save']
 
@@ -46,7 +45,8 @@ def load(file):
         if is_legacy and dict_init.flags.f_contiguous:
             dict_init = dict_init.T
         
-        dico = DictionarySpams(dict_init=dict_init)
+        # A saved dictionary can have been initialised with ignore_completeness=True.
+        dico = DictionarySpams(dict_init=dict_init, ignore_completeness=True)
 
 
     # Restore the state of the dictionary
