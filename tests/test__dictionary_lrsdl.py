@@ -44,7 +44,7 @@ def minimal_model():
     """Provide orthogonal class atoms with analytical one-coordinate LASSO losses."""
     model = DictionaryLRSDL(lambd=0.01, k=1, k0=0)
     model.D = np.eye(2)
-    model.D0 = np.empty((2, 0))
+    model.D0 = np.empty((2, 0))  # No shared dictionary.
     model.D_range = np.array([0, 1, 2])
     model.num_classes = 2
     return model
