@@ -7,8 +7,11 @@ from dictol.LRSDL import LRSDL
 
 from clawdia.dictionaries import DictionaryLRSDL, load
 
-from clawdia import dictionaries
-from clawdia.dictionaries import DictionaryLRSDL
+# The analytical losses agreed within 3e-17, the trained atoms within 3e-15,
+# and the stored losses within 4e-16 relative error.
+# Measured on Linux x86_64 with NumPy 1.26.4, SciPy 1.16.0, and Dictol 0.1.1
+# (Python 3.11.9).
+ANALYTICAL_LOSS_ATOL = 1e-14
 # Use an absolute margin for unit-norm atoms with near-zero entries.
 REFERENCE_ATOM_ATOL = 1e-8
 
@@ -244,20 +247,22 @@ class TestFit:
 
 class TestPredict:
     def test_classifies_controlled_atoms_and_does_not_mutate_input(
-        self,
-        minimal_model,
+        self, minimal_model,
     ):
-        # Non-unit vectors could lead to accidental in-place normalisation. This
-        # prevents future changes from dropping the copy and silently modifying input
-        # data, which could produce incorrect results that are not noticed immediately.
+        # Cropping at offset 1 leaves non-unit vectors. Normalisation of that slice
+        # would change the input if prediction used a view in place.
         signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=float)
         original = signals.copy()
 
         predictions, losses = minimal_model.predict(signals, offset=1, with_losses=True)
 
         np.testing.assert_array_equal(predictions, [1, 2])
-        assert losses.shape == (2,)
-        assert np.all(np.isfinite(losses))
+        assert np.issubdtype(predictions.dtype, np.integer)
+        # A unit vector aligned with its class atom has optimal coefficient 1 - λ
+        # and objective λ - λ²/2 = 0.00995 at λ = 0.01.
+        np.testing.assert_allclose(
+            losses, [0.00995, 0.00995], rtol=0, atol=ANALYTICAL_LOSS_ATOL
+        )
         np.testing.assert_array_equal(signals, original)
 
 
