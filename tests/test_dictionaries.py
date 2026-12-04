@@ -204,11 +204,10 @@ class TestRoundTrip:
         _assert_state_value_equal(spams_model.components, restored.components)
         _assert_state_value_equal(spams_model.model, restored.model)
 
-    @pytest.mark.parametrize("k0", [0, 1])
-    def test_preserves_untrained_lrsdl_state(self, tmp_path, k0):
+
+    def test_preserves_untrained_lrsdl_state(self, tmp_path, lrsdl_model):
         """Preserve LRSDL parameters before fitting, with and without shared atoms."""
-        model = _make_lrsdl(k0)
-        restored = _round_trip(model, tmp_path / f"lrsdl-k0-{k0}.npz")
+        restored = _round_trip(lrsdl_model, tmp_path / "lrsdl.npz")
 
         assert restored.t_train is None
         for attribute in ("D", "D0", "X", "X0", "Y", "D_range", "Y_range"):
