@@ -106,151 +106,147 @@ def _round_trip(model, destination):
     return restored
 
 
-@pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
-def test_untrained_spams_round_trip_preserves_initialised_state(
-    tmp_path, initialisation
-):
-    """Preserve untrained SPAMS state from both supported initialisation paths."""
-    model = _make_spams(initialisation)
-    restored = _round_trip(model, tmp_path / f"spams-{initialisation}.npz")
+class TestRoundTrip:
+    @pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
+    def test_preserves_untrained_spams_state(self, tmp_path, initialisation):
+        """Preserve untrained SPAMS state from both supported initialisation paths."""
+        model = _make_spams(initialisation)
+        restored = _round_trip(model, tmp_path / f"spams-{initialisation}.npz")
 
-    assert restored.trained is False
-    assert restored.model is None
-    assert restored.lambda1 == 0.1
-    assert restored.n_iter == 2
-    assert restored.n_train is None
-    assert restored.t_train is None
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
-def test_trained_spams_round_trip_preserves_usable_continuation_state(
-    tmp_path, initialisation
-):
-    """Preserve real SPAMS training state and use it for a warm start."""
-    model = _make_spams(initialisation)
-    model.train(SPAMS_TRAINING_PATCHES, verbose=False, threads=1)
-
-    restored = _round_trip(
-        model, tmp_path / f"spams-trained-{initialisation}.npz"
-    )
-
-    assert restored.trained is True
-    assert restored.n_train == len(SPAMS_TRAINING_PATCHES)
-    assert restored.t_train > 0
-    assert restored.model.keys() == {"A", "B", "iter"}
-
-    previous_iterations = restored.n_iter
-    restored.train(
-        SPAMS_TRAINING_PATCHES,
-        n_iter=1,
-        warm_start=True,
-        verbose=False,
-        threads=1,
-    )
-    assert restored.n_iter == previous_iterations + 1
-    assert restored.model["iter"] == previous_iterations + 1
+        assert restored.trained is False
+        assert restored.model is None
+        assert restored.lambda1 == 0.1
+        assert restored.n_iter == 2
+        assert restored.n_train is None
+        assert restored.t_train is None
 
 
-@pytest.mark.parametrize("k0", [0, 1])
-def test_untrained_lrsdl_round_trip_preserves_initialised_state(tmp_path, k0):
-    """Preserve LRSDL parameters before fitting, with and without shared atoms."""
-    model = _make_lrsdl(k0)
-    restored = _round_trip(model, tmp_path / f"lrsdl-k0-{k0}.npz")
+    @pytest.mark.integration
+    @pytest.mark.parametrize("initialisation", ["explicit", "signal_pool"])
+    def test_preserves_spams_continuation_state(self, tmp_path, initialisation):
+        """Preserve real SPAMS training state and use it for a warm start."""
+        model = _make_spams(initialisation)
+        model.train(SPAMS_TRAINING_PATCHES, verbose=False, threads=1)
 
-    assert restored.t_train is None
-    for attribute in ("D", "D0", "X", "X0", "Y", "D_range", "Y_range"):
-        assert getattr(restored, attribute) is None
+        restored = _round_trip(
+            model, tmp_path / f"spams-trained-{initialisation}.npz"
+        )
 
+        assert restored.trained is True
+        assert restored.n_train == len(SPAMS_TRAINING_PATCHES)
+        assert restored.t_train > 0
+        assert restored.model.keys() == {"A", "B", "iter"}
 
-@pytest.mark.integration
-@pytest.mark.parametrize("k0", [0, 1])
-def test_trained_lrsdl_round_trip_preserves_fitted_state_and_predictions(
-    tmp_path, k0
-):
-    """Preserve fitted LRSDL state and predictions for both dictionary forms."""
-    model = _make_lrsdl(k0)
-    model.fit(
-        LRSDL_TRAINING_SIGNALS,
-        y_true=LRSDL_TRAINING_LABELS,
-        l_atoms=2,
-        iterations=1,
-        step=2,
-        random_seed=7,
-    )
-    predictions, losses = model.predict(
-        LRSDL_TRAINING_SIGNALS, with_losses=True
-    )
-
-    restored = _round_trip(model, tmp_path / f"lrsdl-trained-k0-{k0}.npz")
-    restored_predictions, restored_losses = restored.predict(
-        LRSDL_TRAINING_SIGNALS, with_losses=True
-    )
-
-    assert restored.t_train > 0
-    assert isinstance(restored.D_range, list)
-    assert isinstance(restored.Y_range, list)
-    np.testing.assert_array_equal(restored_predictions, predictions)
-    np.testing.assert_allclose(
-        restored_losses, losses, rtol=0, atol=1e-12
-    )
+        previous_iterations = restored.n_iter
+        restored.train(
+            SPAMS_TRAINING_PATCHES,
+            n_iter=1,
+            warm_start=True,
+            verbose=False,
+            threads=1,
+        )
+        assert restored.n_iter == previous_iterations + 1
+        assert restored.model["iter"] == previous_iterations + 1
 
 
-def test_load_supports_unversioned_spams_state(tmp_path, capsys):
-    """Restore the orientation and missing defaults of a legacy SPAMS archive."""
-    components = SPAMS_INITIAL * 0.5
-    legacy_state = {
-        "dict_init": np.asfortranarray(SPAMS_INITIAL.T),
-        "components": np.asfortranarray(components.T),
-        "model": None,
-        "a_length": 2,
-        "d_size": 3,
-        "lambda1": 0.1,
-        "batch_size": 2,
-        "n_iter": 2,
-        "t_train": 0.25,
-        "trained": True,
-        "n_train": 6,
-        "mode_traindl": 0,
-        "mode_lasso": 2,
-        "identifier": "legacy",
-    }
-    destination = tmp_path / "legacy-spams.npz"
-    np.savez(destination, **legacy_state)
+    @pytest.mark.parametrize("k0", [0, 1])
+    def test_preserves_untrained_lrsdl_state(self, tmp_path, k0):
+        """Preserve LRSDL parameters before fitting, with and without shared atoms."""
+        model = _make_lrsdl(k0)
+        restored = _round_trip(model, tmp_path / f"lrsdl-k0-{k0}.npz")
 
-    restored = dictionaries.load(destination)
-
-    assert capsys.readouterr().out == ""
-    assert isinstance(restored, dictionaries.DictionarySpams)
-    np.testing.assert_array_equal(restored.dict_init, SPAMS_INITIAL)
-    np.testing.assert_array_equal(restored.components, components)
-    assert restored.dict_init.flags.c_contiguous
-    assert restored.components.flags.c_contiguous
-    assert restored.modeD_traindl == 0
+        assert restored.t_train is None
+        for attribute in ("D", "D0", "X", "X0", "Y", "D_range", "Y_range"):
+            assert getattr(restored, attribute) is None
 
 
-@pytest.mark.integration
-def test_load_supports_legacy_unversioned_lrsdl_archive(data_dir, capsys):
-    """Load and use the trusted trained LRSDL archive from the legacy format."""
-    model = dictionaries.load(
-        data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model_legacy.npz"
-    )
+    @pytest.mark.integration
+    @pytest.mark.parametrize("k0", [0, 1])
+    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, k0):
+        """Preserve fitted LRSDL state and predictions for both dictionary forms."""
+        model = _make_lrsdl(k0)
+        model.fit(
+            LRSDL_TRAINING_SIGNALS,
+            y_true=LRSDL_TRAINING_LABELS,
+            l_atoms=2,
+            iterations=1,
+            step=2,
+            random_seed=7,
+        )
+        predictions, losses = model.predict(
+            LRSDL_TRAINING_SIGNALS, with_losses=True
+        )
 
-    assert capsys.readouterr().out == ""
-    assert isinstance(model, dictionaries.DictionaryLRSDL)
-    assert isinstance(model.lambd, float)
-    assert isinstance(model.lambd2, float)
-    assert isinstance(model.eta, float)
-    assert isinstance(model.k, int)
-    assert isinstance(model.k0, int)
-    assert isinstance(model.updateX_iters, int)
-    assert isinstance(model.updateD_iters, int)
-    assert isinstance(model.D_range, list)
-    assert isinstance(model.Y_range, list)
-    assert model.D.shape == (15, 8)
-    assert model.D0.shape == (15, 4)
+        restored = _round_trip(model, tmp_path / f"lrsdl-trained-k0-{k0}.npz")
+        restored_predictions, restored_losses = restored.predict(
+            LRSDL_TRAINING_SIGNALS, with_losses=True
+        )
 
-    predictions, losses = model.predict(model.Y[:2], with_losses=True)
-    assert predictions.shape == (2,)
-    assert losses.shape == (2,)
-    assert np.all(np.isfinite(losses))
+        assert restored.t_train > 0
+        assert isinstance(restored.D_range, list)
+        assert isinstance(restored.Y_range, list)
+        np.testing.assert_array_equal(restored_predictions, predictions)
+        np.testing.assert_allclose(
+            restored_losses, losses, rtol=0, atol=1e-12
+        )
+
+
+class TestLegacyLoad:
+    def test_restores_spams_orientation_and_defaults(self, tmp_path, capsys):
+        """Restore the orientation and missing defaults of a legacy SPAMS archive."""
+        components = SPAMS_INITIAL * 0.5
+        legacy_state = {
+            "dict_init": np.asfortranarray(SPAMS_INITIAL.T),
+            "components": np.asfortranarray(components.T),
+            "model": None,
+            "a_length": 2,
+            "d_size": 3,
+            "lambda1": 0.1,
+            "batch_size": 2,
+            "n_iter": 2,
+            "t_train": 0.25,
+            "trained": True,
+            "n_train": 6,
+            "mode_traindl": 0,
+            "mode_lasso": 2,
+            "identifier": "legacy",
+        }
+        destination = tmp_path / "legacy-spams.npz"
+        np.savez(destination, **legacy_state)
+
+        restored = dictionaries.load(destination)
+
+        assert capsys.readouterr().out == ""
+        assert isinstance(restored, dictionaries.DictionarySpams)
+        np.testing.assert_array_equal(restored.dict_init, SPAMS_INITIAL)
+        np.testing.assert_array_equal(restored.components, components)
+        assert restored.dict_init.flags.c_contiguous
+        assert restored.components.flags.c_contiguous
+        assert restored.modeD_traindl == 0
+
+
+    @pytest.mark.integration
+    def test_restores_usable_lrsdl_state(self, data_dir, capsys):
+        """Load and use the trusted trained LRSDL archive from the legacy format."""
+        model = dictionaries.load(
+            data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model_legacy.npz"
+        )
+
+        assert capsys.readouterr().out == ""
+        assert isinstance(model, dictionaries.DictionaryLRSDL)
+        assert isinstance(model.lambd, float)
+        assert isinstance(model.lambd2, float)
+        assert isinstance(model.eta, float)
+        assert isinstance(model.k, int)
+        assert isinstance(model.k0, int)
+        assert isinstance(model.updateX_iters, int)
+        assert isinstance(model.updateD_iters, int)
+        assert isinstance(model.D_range, list)
+        assert isinstance(model.Y_range, list)
+        assert model.D.shape == (15, 8)
+        assert model.D0.shape == (15, 4)
+
+        predictions, losses = model.predict(model.Y[:2], with_losses=True)
+        assert predictions.shape == (2,)
+        assert losses.shape == (2,)
+        assert np.all(np.isfinite(losses))
