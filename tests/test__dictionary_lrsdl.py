@@ -14,6 +14,7 @@ from clawdia.dictionaries import DictionaryLRSDL, load
 ANALYTICAL_LOSS_ATOL = 1e-14
 # Use an absolute margin for unit-norm atoms with near-zero entries.
 REFERENCE_ATOM_ATOL = 1e-8
+REFERENCE_LOSS_RTOL = 1e-12  # The stored losses are all between 0.011 and 0.042.
 
 
 @pytest.fixture(scope="module")
@@ -311,42 +312,18 @@ class TestPredict:
     @pytest.mark.reference
     def test_reference_model_classifies_separated_frequency_population(
         self,
-        reference_model, data_dir, reference_config
+        reference_model, reference_populations, reference_config
     ):
-        """Reproduce the reference script's third seeded population and predictions."""
-        rng = np.random.default_rng(1048596)
-        n_samples = 100
-        n_features = 20
-        samples_per_class = 50
-        times = np.linspace(0, 1, n_features)
-
-        def generate():
-            signals = np.ones((n_samples, n_features), dtype=float)
-            for i in range(samples_per_class):
-                frequency = rng.uniform(2, 5)
-                signals[i] *= np.sin(frequency * 2 * np.pi * times)
-            for i in range(samples_per_class, n_samples):
-                frequency = rng.uniform(5, 8)
-                signals[i] *= np.sin(frequency * 2 * np.pi * times)
-            return signals
-
-        # The reference script generated training and validation populations before
-        # recording predictions for the third population from the same RNG instance.
-        generate()
-        generate()
-        test_signals = generate()
+        _, test_signals, labels = reference_populations
         original = test_signals.copy()
-        labels = np.repeat([1, 2], samples_per_class)
-        expected = np.loadtxt(
-            data_dir / "_dictionary_lrsdl" / "LRSDL_reference_model_test.txt"
-        )
+        expected = np.loadtxt(reference_config["files"]["predictions"])
 
         predictions, losses = reference_model.predict(
-            test_signals, with_losses=True
+            test_signals, **reference_config["prediction"]
         )
 
         minimum_accuracy = reference_config["acceptance"]["minimum_accuracy"]
         assert np.mean(predictions == labels) >= minimum_accuracy
         np.testing.assert_array_equal(predictions, expected[:, 0])
-        np.testing.assert_allclose(losses, expected[:, 1], rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(losses, expected[:, 1], rtol=REFERENCE_LOSS_RTOL, atol=0)
         np.testing.assert_array_equal(test_signals, original)
