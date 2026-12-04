@@ -6,64 +6,67 @@ import pytest
 from clawdia import dictionaries
 
 
-SPAMS_INITIAL = np.array(
-    [[1.0, 0.0], [0.0, 1.0], [2**-0.5, 2**-0.5]]
-)
-SPAMS_SIGNAL_POOL = np.array(
-    [
-        [1.0, 0.2, 0.8, 0.4, 0.6, 0.3],
-        [0.1, 1.0, 0.3, 0.9, 0.5, 0.7],
-    ]
-)
-SPAMS_TRAINING_PATCHES = np.array(
-    [
-        [1.0, 0.0],
-        [0.0, 1.0],
-        [0.8, 0.2],
-        [0.2, 0.8],
-        [0.6, 0.4],
-        [0.4, 0.6],
-    ]
-)
-LRSDL_TRAINING_SIGNALS = np.array(
-    [
-        [1.0, 0.0, 0.5, 0.0, 0.25, 0.0],
-        [0.8, 0.0, 0.4, 0.0, 0.2, 0.0],
-        [0.0, 1.0, 0.0, 0.5, 0.0, 0.25],
-        [0.0, 0.8, 0.0, 0.4, 0.0, 0.2],
-    ]
-)
-LRSDL_TRAINING_LABELS = np.array([1, 1, 2, 2])
-
-
-def _make_spams(initialisation):
+@pytest.fixture
+def spams_model(request):
+    """Build a new SPAMS model, defaulting to explicit atoms."""
+    initialisation = getattr(request, "param", "explicit")
     kwargs = {
         "lambda1": 0.1,
         "batch_size": 2,
         "n_iter": 2,
         "identifier": f"round-trip-{initialisation}",
     }
-    if initialisation == "explicit":
+    if initialisation == "signal_pool":
+        signal_pool = np.array(
+            [
+                [1.0, 0.2, 0.8, 0.4, 0.6, 0.3],
+                [0.1, 1.0, 0.3, 0.9, 0.5, 0.7],
+            ]
+        )
         return dictionaries.DictionarySpams(
-            dict_init=SPAMS_INITIAL.copy(),
+            signal_pool=signal_pool,
+            a_length=2,
+            d_size=3,
+            random_state=17,
             **kwargs,
         )
+    overcomplete_atoms = [[1.0, 0.0], [0.0, 1.0], [2**-0.5, 2**-0.5]]
+    initial_atoms = {
+        "explicit": overcomplete_atoms,
+        "square": overcomplete_atoms[1:],
+        "undercomplete": [[1.0, 0.0, 0.0], [0.6, 0.8, 0.0]],
+    }
     return dictionaries.DictionarySpams(
-        signal_pool=SPAMS_SIGNAL_POOL.copy(),
-        a_length=2,
-        d_size=3,
-        random_state=17,
+        dict_init=np.array(initial_atoms[initialisation]),
+        ignore_completeness=initialisation in ("square", "undercomplete"),
         **kwargs,
     )
 
 
-def _make_lrsdl(k0):
+@pytest.fixture
+def spams_training_patches():
+    """Provide fresh copies of the same training data to the SPAMS persistence tests."""
+    return np.array(
+        [
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [0.8, 0.2],
+            [0.2, 0.8],
+            [0.6, 0.4],
+            [0.4, 0.6],
+        ]
+    )
+
+
+@pytest.fixture(params=[0, 1])
+def lrsdl_model(request):
+    """Build a new LRSDL model with or without shared atoms."""
     return dictionaries.DictionaryLRSDL(
         lambd=0.02,
         lambd2=0.03,
         eta=0.0002,
         k=1,
-        k0=k0,
+        k0=request.param,
         updateX_iters=2,
         updateD_iters=2,
     )
