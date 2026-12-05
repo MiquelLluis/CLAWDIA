@@ -140,6 +140,23 @@ class TestExtractPatches:
                 allow_allzeros=False  # NEEDED to throw the error!
             )
 
+    def test_random_patches_fail_before_sampling_if_all_eligible_windows_are_zero(
+        self, monkeypatch
+    ):
+        class NoDraws:
+            def integers(self, *args):
+                pytest.fail("random sampling started without a nonzero window")
+
+        monkeypatch.setattr(np.random, "Generator", lambda *args: NoDraws())
+        with pytest.raises(ValueError, match="no non-zero patches"):
+            lib.extract_patches(
+                np.array([[0, 0, 0, 0, 1]]),
+                patch_size=2,
+                n_patches=1,
+                limits=np.array([[0, 3]]),
+                allow_allzeros=False,
+            )
+
     # Test step parameter
     def test_step_parameter(self, basic_1d_signal):
         """Test step parameter reduces number of patches."""

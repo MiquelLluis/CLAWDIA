@@ -228,8 +228,9 @@ def extract_patches(
         False by default.
 
     allow_allzeros: bool, optional
-        When extracting random patches, if False and `l2_normed == True`,
-        generate another random window position until the l2 norm is != 0.
+        If False, exclude all-zero patches. Random sampling uses only signals
+        that have an eligible nonzero window and raises ValueError if there
+        are no such windows.
     
     """
     if signals.ndim > 2:
@@ -330,9 +331,20 @@ def extract_patches(
             n_patches = patches.shape[0]
     
     # Extract a limited number of patches randomly selected.
-    else:
+    elif n_patches:
+        eligible = range(n_signals)
+        if not allow_allzeros:
+            eligible = [
+                i for i, (start, stop) in enumerate(window_limits)
+                if start < stop and signals[i, start:stop + patch_size - 1].any()
+            ]
+            if not eligible:
+                raise ValueError(
+                    "no non-zero patches could be extracted with the given "
+                    "signals, limits and parameters (all patches are all-zero)"
+                )
         for k in range(n_patches):
-            i = rng.integers(0, n_signals)
+            i = eligible[rng.integers(0, len(eligible))]
             j = rng.integers(*window_limits[i])
             signal_aux = signals[i, j:j+patch_size]
             if not allow_allzeros:
