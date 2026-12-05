@@ -2,6 +2,7 @@ import os
 
 import numpy as np
 import pytest
+from scipy import optimize
 
 import clawdia
 from clawdia._dictionary_spams import DictionarySpams
@@ -46,11 +47,6 @@ def reconstructions_code_target(reconstructions_basic):
 @pytest.fixture
 def target_reconstruct_margin_constrained():
     return np.load('tests/data/_dictionary_spams/reconstruct_auto.npz', allow_pickle=True)
-
-
-@pytest.fixture
-def target_optimum_lambda():
-    return np.load('tests/data/_dictionary_spams/optimum_reconstruct.npz')
 
 
 
@@ -286,24 +282,28 @@ def test_reconstruct_margin_constrained(dico_trained, target_reconstruct_margin_
     assert result == pytest.approx(target_reconstruct_margin_constrained['result'].item())
 
 
-def test_optimum_lambda(dico_trained, target_optimum_lambda):
-    strain_input = target_optimum_lambda['input']
-    strain_ref = target_optimum_lambda['reference']
-    strain_limits = target_optimum_lambda['limits']
+@pytest.mark.parametrize("evaluate_optimum", [False, True])
+def test_loss_optimised_reconstruction_corresponds_to_reported_lambda(
+    monkeypatch, evaluate_optimum
+):
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    signal = np.array([1.0, 0.0, 1.0, 0.0])
 
-    rec, l_opt, loss = dico_trained.reconstruct_optimum_lambda(
-        strain_input,
-        reference=strain_ref,
-        kwargs_minimize={},
-        kwargs_lasso={},
-        step=2,
-        limits=strain_limits,
-        normed=True
+    def fake_minimize(cost, **kwargs):
+        if evaluate_optimum:
+            cost(0.0)
+        cost(0.5)
+        return optimize.OptimizeResult(x=0.0, fun=0.0)
+
+    monkeypatch.setattr(optimize, "minimize_scalar", fake_minimize)
+    monkeypatch.setattr(model, "reconstruct", lambda x, sc_lambda, **kwargs: x * sc_lambda)
+    rec, l_opt, loss = model.reconstruct_loss_optimised(
+        signal, reference=signal, loss_func=lambda x, y: np.mean((x - y) ** 2)
     )
 
-    np.testing.assert_array_almost_equal(rec, target_optimum_lambda['reconstruction'], decimal=9)
-    assert l_opt == pytest.approx(target_optimum_lambda['l_opt'].item())
-    assert loss == pytest.approx(target_optimum_lambda['loss'].item())
+    np.testing.assert_array_equal(rec, signal)
+    assert l_opt == 1.0
+    assert loss == 0.0
 
 
 def test_reset(dico_initial, dico_trained):

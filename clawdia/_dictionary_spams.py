@@ -762,16 +762,21 @@ class DictionarySpams:
             # then rises linearly
             return intercept + slope * (l_rec_log - log_l_min)
 
-        rec = None
+        best_evaluation = None
+
         def cost_function(l_rec_log):
             """Function to be minimized."""
-            nonlocal rec
-            l_rec = 10 ** l_rec_log  # Opitimizes lambda in log. space!
+            nonlocal best_evaluation
+            l_rec = 10 ** l_rec_log
             rec = self.reconstruct(strain_, l_rec, step=step, normed=normed, **kwargs_lasso)
             if rec.any():
-                return lossf(rec)
-            # If reconstruction is identically zero, steer away from larger lambda:
-            return _null_penalty(l_rec_log)
+                candidate_loss = lossf(rec)
+            else:
+                # Steer away from larger lambda when the reconstruction is zero.
+                candidate_loss = _null_penalty(l_rec_log)
+            if best_evaluation is None or candidate_loss <= best_evaluation[1]:
+                best_evaluation = (l_rec_log, candidate_loss, rec)
+            return candidate_loss
 
         if verbose:
             # Add maximum verbosity to `scipy.optimize.minimize_scalar`, unless
@@ -784,11 +789,14 @@ class DictionarySpams:
 
         result = scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize)
         l_opt = 10 ** result['x']
-        loss = result['fun']
+        if best_evaluation is not None and best_evaluation[0] == result['x']:
+            _, loss, rec = best_evaluation
+        else:
+            rec = self.reconstruct(strain_, l_opt, step=step, normed=normed, **kwargs_lasso)
+            loss = lossf(rec) if rec.any() else _null_penalty(result['x'])
 
         # If the section to be optimised was shorter than the whole strain,
         # we need to reconstruct the whole strain with the found lambda.
-        # Otherwise, we keep the `rec` value directly from the cost function.
         if limits is not None:
             if verbose:
                 print("Reconstructing the whole strain with the optimal lambda found.")
