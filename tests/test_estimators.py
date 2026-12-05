@@ -29,3 +29,12 @@ def test_inner_product_and_snr_return_zero_when_the_psd_band_has_no_bins():
     kwargs = dict(at=1.0, psd=[[0.6, 0.8], [1.0, 1.0]], window=None)
     assert estimators.inner_product_weighted(strain, strain, **kwargs) == 0.0
     assert estimators.snr(strain, **kwargs) == 0.0
+
+
+def test_imatch_preserves_the_lag_reported_by_match():
+    x = np.array([0.0, 1.0, 0.25, -0.1, 0.0])
+    y = np.roll(x, 1)
+    value, lag = estimators.match(x, y, window="boxcar", return_lag=True)
+    mismatch, reported_lag = estimators.imatch(x, y, window="boxcar", return_lag=True)
+    assert mismatch == pytest.approx(1 - value)
+    assert reported_lag == lag
