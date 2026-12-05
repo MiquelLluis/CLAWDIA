@@ -36,3 +36,30 @@ def test_pipeline_rejects_denoising_atoms_longer_than_classification_atoms():
             dico_clas=SimpleNamespace(D=np.ones((4, 3))),
             dico_clas_params={},
         )
+
+
+@pytest.mark.parametrize("with_losses", [False, True])
+def test_pipeline_returns_preprocessed_signals_after_predictions(with_losses):
+    preprocessed = np.ones((2, 5))
+    labels = np.array([1, 2])
+    losses = np.array([0.1, 0.2])
+    pipeline = Pipeline(
+        dico_den=SimpleNamespace(
+            components=np.ones((4, 3)),
+            reconstruct_minibatch=lambda strains, **kwargs: preprocessed,
+        ),
+        dico_den_params={},
+        dico_clas=SimpleNamespace(
+            D=np.ones((4, 3)),
+            predict=lambda strains, with_losses: (labels, losses) if with_losses else labels,
+        ),
+        dico_clas_params={},
+    )
+    result = pipeline(
+        np.zeros_like(preprocessed), with_losses=with_losses, with_preprocessed=True
+    )
+    assert len(result) == (3 if with_losses else 2)
+    np.testing.assert_array_equal(result[0], labels)
+    np.testing.assert_array_equal(result[-1], preprocessed)
+    if with_losses:
+        np.testing.assert_array_equal(result[1], losses)
