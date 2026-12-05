@@ -44,11 +44,6 @@ def reconstructions_code_target(reconstructions_basic):
     return reconstructions_basic['target_codes']
     
 
-@pytest.fixture
-def target_reconstruct_margin_constrained():
-    return np.load('tests/data/_dictionary_spams/reconstruct_auto.npz', allow_pickle=True)
-
-
 
 #------------------------------------------------------------------------------
 # COMPUTE DICTIONARIES
@@ -274,21 +269,22 @@ def test_reconstruct_iterative_preserves_reconstruction_plus_residual():
     assert np.all(iterations < 20)
 
 
-def test_reconstruct_margin_constrained(dico_trained, target_reconstruct_margin_constrained):
-    strain_input = target_reconstruct_margin_constrained['input']
-    reconstruction, code, result = dico_trained.reconstruct_margin_constrained(
-        strain_input,
-        zero_marg=100,
-        lambda_lims=(0.01, 10),
-        step=4,
-        normed=True,
-        full_output=True
+@pytest.mark.parametrize(("margin", "signal", "expected"), [
+    (2, [3.0, 4.0, 1.0, 0.0], [0.0, 0.0, 0.2, 0.0]),
+    ((2, 4), [1.0, 0.0, 3.0, 4.0], [0.2, 0.0, 0.0, 0.0]),
+])
+def test_reconstruct_margin_constrained_finds_suppression_boundary(margin, signal, expected):
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    reconstruction, code, result = model.reconstruct_margin_constrained(
+        np.array(signal), margin=margin, lambda_lims=(0.1, 1.2), step=2,
+        normed=False, full_output=True, kwargs_lasso={"numThreads": 1},
     )
-    code = code.toarray()
 
-    np.testing.assert_array_almost_equal(reconstruction, target_reconstruct_margin_constrained['reconstruction'], decimal=9)
-    np.testing.assert_array_almost_equal(code, target_reconstruct_margin_constrained['code'], decimal=9)
-    assert result == pytest.approx(target_reconstruct_margin_constrained['result'].item())
+    assert code is not None
+    assert result["converged"]
+    # The margin's normalized coefficients are (0.6, 0.8).
+    assert result["x"] == pytest.approx(0.8, abs=1e-8)
+    np.testing.assert_allclose(reconstruction, expected, atol=1e-8)
 
 
 @pytest.mark.parametrize("evaluate_optimum", [False, True])
