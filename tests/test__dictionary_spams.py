@@ -163,6 +163,15 @@ def test_copy(dico, request):
     dico_copy = dico.copy()
     np.testing.assert_array_equal(dico.components, dico_copy.components)
     np.testing.assert_array_equal(dico.dict_init, dico_copy.dict_init)
+    assert not np.shares_memory(dico.components, dico_copy.components)
+    assert not np.shares_memory(dico.dict_init, dico_copy.dict_init)
+    assert dico_copy.n_train == dico.n_train
+    assert dico_copy.t_train == dico.t_train
+    if dico.trained:
+        assert dico_copy.model is not dico.model
+        for key in ("A", "B"):
+            np.testing.assert_array_equal(dico_copy.model[key], dico.model[key])
+            assert not np.shares_memory(dico_copy.model[key], dico.model[key])
 
 
 def test_reconstruct(dico_trained, reconstructions_input,
