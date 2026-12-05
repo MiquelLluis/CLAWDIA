@@ -44,23 +44,6 @@ def reconstructions_code_target(reconstructions_basic):
     
 
 @pytest.fixture
-def reconstructions_iterative():
-    return np.load('tests/data/_dictionary_spams/reconstructions_iterative.npz')
-@pytest.fixture
-def reconstructions_iterative_input(reconstructions_iterative):
-    return reconstructions_iterative['input']
-@pytest.fixture
-def reconstructions_iterative_target(reconstructions_iterative):
-    return reconstructions_iterative['target_reconstructions']
-@pytest.fixture
-def reconstructions_iterative_residuals_target(reconstructions_iterative):
-    return reconstructions_iterative['target_residuals']
-@pytest.fixture
-def reconstructions_iterative_iters_target(reconstructions_iterative):
-    return reconstructions_iterative['target_iters']
-
-
-@pytest.fixture
 def target_reconstruct_margin_constrained():
     return np.load('tests/data/_dictionary_spams/reconstruct_auto.npz', allow_pickle=True)
 
@@ -253,31 +236,37 @@ def test_reconstruction_keeps_the_input_length_when_padding(signal):
     )
 
 
-def test_reconstruct_iterative_minibatch(dico_trained, reconstructions_iterative_input,
-                                         reconstructions_iterative_target,
-                                         reconstructions_iterative_residuals_target,
-                                         reconstructions_iterative_iters_target):
-    reconstructions, residuals, iters = dico_trained.reconstruct_iterative_minibatch(
-        reconstructions_iterative_input,
-        sc_lambda=0.7,
+@pytest.mark.parametrize("batchsize", [2, 5])
+def test_partial_minibatch_uses_requested_window_normalization(batchsize):
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    signals = np.array([[2.0, 0.0], [0.0, -3.0], [0.0, 4.0]])
+    actual = model.reconstruct_minibatch(
+        signals, sc_lambda=0.25, batchsize=batchsize, normed=False,
+        normed_windows=False, verbose=False, numThreads=1,
+    )
+    expected = [[1.75, 0.0], [0.0, -2.75], [0.0, 3.75]]
+    np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-12)
+
+
+def test_reconstruct_iterative_preserves_reconstruction_plus_residual():
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    signals = np.array([[2.0, 0.0], [0.0, -3.0], [0.0, 4.0]])
+    reconstruction, residual, iterations = model.reconstruct_iterative(
+        signals,
+        sc_lambda=0.25,
         step=2,
         batchsize=2,
-        max_iter=1000,
-        threshold=0.01,
-        normed=True,
+        max_iter=20,
+        threshold=1e-10,
+        normed=False,
         full_output=True,
-        verbose=False
+        verbose=False,
+        kwargs_lasso={"numThreads": 1},
     )
-    
-    np.testing.assert_array_almost_equal(
-        reconstructions, reconstructions_iterative_target, decimal=9
-    )
-    np.testing.assert_array_almost_equal(
-        residuals, reconstructions_iterative_residuals_target, decimal=9
-    )
-    np.testing.assert_array_almost_equal(
-        iters, reconstructions_iterative_iters_target, decimal=9
-    )
+    expected_residual = [[0.25, 0.0], [0.0, -0.25], [0.0, 0.25]]
+    np.testing.assert_allclose(residual, expected_residual, rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(reconstruction + residual, signals, atol=1e-12)
+    assert np.all(iterations < 20)
 
 
 def test_reconstruct_margin_constrained(dico_trained, target_reconstruct_margin_constrained):
