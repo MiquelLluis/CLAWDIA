@@ -9,6 +9,13 @@ def test_mse_averages_squared_errors_once():
     assert estimators.mse(measured, np.zeros(3)) == pytest.approx(3.0)
 
 
+def test_softmax_stays_finite_for_large_logits():
+    logits = [[1000.0, 1000.0], [-1000.0, -1000.0 + np.log(3)]]
+    np.testing.assert_allclose(
+        estimators.softmax(logits, axis=1), [[0.5, 0.5], [0.25, 0.75]],
+    )
+
+
 @pytest.mark.parametrize("frequency_bounds", [[0.0, 8.0], [2.8, 3.2], [3.0, 3.5]])
 def test_inner_product_and_snr_have_the_same_physical_normalization(frequency_bounds):
     samples = np.arange(32)

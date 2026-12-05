@@ -111,8 +111,7 @@ def residual(x, y):
 
 def softmax(x, axis=None):
     """Softmax probability distribution."""
-    coefs = np.exp(x)
-    return coefs / coefs.sum(axis=axis, keepdims=True)
+    return sp.special.softmax(x, axis=axis)
 
 
 def _positive_frequency_weights(n_samples, at, psd):
