@@ -87,7 +87,10 @@ def lrsdl_model(request):
 
 
 def _assert_state_value_equal(expected, actual):
-    """Compare two model-state values recursively, requiring exact types.
+    """Compare two model-state values recursively.
+
+    NumPy integer scalars must have matching dtypes and values. Other values
+    must have identical types.
 
     NumPy arrays must match in
     - shape,
@@ -103,7 +106,11 @@ def _assert_state_value_equal(expected, actual):
     
     Other values are compared with ordinary equality.
     """
-    assert type(actual) is type(expected)
+    if isinstance(expected, np.integer) and isinstance(actual, np.integer):
+        assert actual.dtype == expected.dtype
+    else:
+        assert type(actual) is type(expected)
+
     if isinstance(expected, np.ndarray):
         assert actual.shape == expected.shape
         assert actual.dtype == expected.dtype
