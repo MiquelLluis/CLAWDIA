@@ -35,7 +35,7 @@ test = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MiquelLluis/clawdia"
+Homepage = "https://github.com/MiquelLluis/CLAWDIA"
 
 [tool.setuptools]
 packages = ["clawdia"]
