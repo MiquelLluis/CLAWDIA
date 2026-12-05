@@ -433,6 +433,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             Path to the file where to save the dictionary.
         
         """
-        vars_ = vars(self)
-        np.savez(file, **vars_)
+        state = vars(self).copy()
+        state['_clawdia_format_version'] = 1
+        np.savez(file, **state)
 

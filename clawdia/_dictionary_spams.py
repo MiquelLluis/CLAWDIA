@@ -818,10 +818,8 @@ class DictionarySpams:
     def save(self, file):
         """Save the current state of the DictionarySpams object to a file.
 
-        This method saves all attributes of the object as a `.npz` file. 
-        If the object has not been trained, certain attributes (`lambda1`, 
-        `n_train`, and `t_train`) are removed to avoid potential issues when 
-        reloading the state.
+        This method saves the model state as a `.npz` file, including the
+        training defaults of an untrained dictionary.
 
         Parameters
         ----------
@@ -832,17 +830,9 @@ class DictionarySpams:
             in binary mode.
 
         """
-        vars_ = vars(self)
-        to_remove = []
-
-        if not self.trained:
-            # To avoid silent bugs in the future
-            to_remove += ['lambda1', 'n_train', 't_train']
-
-        for attr in to_remove:
-            vars_.pop(attr)
-
-        np.savez(file, **vars_)
+        state = vars(self).copy()
+        state['_clawdia_format_version'] = 1
+        np.savez(file, **state)
 
     def copy(self):
         """Return a copy of the dictionary.

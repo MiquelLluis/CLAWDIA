@@ -18,7 +18,13 @@ __all__ = ['DictionarySpams', 'DictionaryLRSDL', 'load', 'save']
 
 
 def load(file):
-    dico_raw = dict(np.load(file, allow_pickle=True))
+    """Load a trusted dictionary archive and restore its model state."""
+    with np.load(file, allow_pickle=True) as archive:
+        dico_raw = {
+            key: value.item() if value.ndim == 0 else value
+            for key, value in archive.items()
+        }
+    is_legacy = dico_raw.pop('_clawdia_format_version', None) is None
 
     # Initialize the correct dictionary instance.
     if 'lambd2' in dico_raw:  # LRSDL
@@ -30,35 +36,35 @@ def load(file):
     
     else:  # SPAMS
         dict_init = dico_raw.pop('dict_init')
-        
-        # For backwards compatibility with versions previous to v0.4,
-        # transpose it from Fortran to C order.
-        if dict_init.flags.f_contiguous:
-            print('dict_init')
-            dict_init = dict_init.T
-        
-        dico = DictionarySpams(dict_init=dict_init)
+        if is_legacy:
+            # Pre-0.4 SPAMS archives store atoms as columns. Use the saved
+            # dimensions when possible because singleton axes have both flags.
+            atom_shape = (
+                dico_raw.get('d_size'),
+                dico_raw.get('a_length', dico_raw.get('p_size')),
+            )
+            transposed = dict_init.flags.f_contiguous and not dict_init.flags.c_contiguous
+            if atom_shape != atom_shape[::-1]:
+                if dict_init.shape == atom_shape:
+                    transposed = False
+                elif dict_init.shape == atom_shape[::-1]:
+                    transposed = True
+            if transposed:
+                dict_init = dict_init.T
+                if 'components' in dico_raw:
+                    dico_raw['components'] = dico_raw['components'].T
 
+        # A saved model may have been constructed with ignore_completeness=True.
+        dico = DictionarySpams(
+            dict_init=np.ascontiguousarray(dict_init), ignore_completeness=True
+        )
 
-    # Restore the state of the dictionary
-    for key, value in dico_raw.items():
-        # Restore all 0d-array to their former types
-        if value.ndim == 0:
-            value = value.item()
-        
-        # For backwards compatibility with versions previous to v0.4,
-        # transpose all dictionary components from Fortran to C order.
-        elif value.ndim == 2 and value.flags.f_contiguous:
-            print(key)
-            value = value.T
-
-        setattr(dico, key, value)
-    
-    # In case of loading older instances in which this attribute
-    # didn't exist, it is set to the default of spams.trainDL.
-    # This way it should produce the same results as before.
-    if isinstance(dico, DictionarySpams) and not hasattr(dico, 'modeD_traindl'):
-        dico.modeD_traindl = 0
+    if isinstance(dico, DictionaryLRSDL):
+        # Dictol's arrays already have the backend's layout on disk.
+        for key in ('D_range', 'Y_range'):
+            if isinstance(dico_raw.get(key), np.ndarray):
+                dico_raw[key] = dico_raw[key].tolist()
+    vars(dico).update(dico_raw)
 
     return dico
 
