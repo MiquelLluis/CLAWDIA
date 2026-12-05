@@ -336,3 +336,17 @@ def test_reset(dico_initial, dico_trained):
     assert not dico.trained
     assert dico.n_train is None
     assert dico.t_train is None
+    assert dico.model is None
+
+
+def test_reset_restarts_training_from_the_initial_atoms():
+    atoms = np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]])
+    patches = np.array([[0.8, 0.6], [0.6, 0.8], [0.0, 1.0], [1.0, 0.0]])
+    model = DictionarySpams(dict_init=atoms, lambda1=0.1)
+    model.train(patches, n_iter=3, threads=1)
+    expected = model.components.copy()
+
+    model.reset()
+    model.train(patches, threads=1)
+    assert model.model["iter"] == 3
+    np.testing.assert_array_equal(model.components, expected)

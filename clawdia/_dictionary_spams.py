@@ -848,8 +848,9 @@ class DictionarySpams:
         return deepcopy(self)
     
     def reset(self):
-        """Reset the dictionary to its initial (untrained) state."""
+        """Restore the initial atoms and discard the SPAMS training state."""
         self.components = self.dict_init
+        self.model = None
         self.trained = False
         self.n_train = None
         self.t_train = None
