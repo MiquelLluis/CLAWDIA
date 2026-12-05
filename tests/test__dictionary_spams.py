@@ -306,6 +306,18 @@ def test_loss_optimised_reconstruction_corresponds_to_reported_lambda(
     assert loss == 0.0
 
 
+def test_loss_optimised_reconstruction_supports_overlap():
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    signal = np.tile([1.0, 0.0], 4)
+    reconstruction, _, loss = model.reconstruct_loss_optimised(
+        signal, reference=signal, loss_func="overlap", step=2,
+        kwargs_minimize={"method": "bounded", "bounds": (-2, -1)},
+        kwargs_lasso={"numThreads": 1},
+    )
+    np.testing.assert_allclose(reconstruction, signal, atol=1e-12)
+    assert loss == pytest.approx(0.0, abs=1e-12)
+
+
 def test_reset(dico_initial, dico_trained):
     dico = dico_trained.copy()
     dico.reset()
