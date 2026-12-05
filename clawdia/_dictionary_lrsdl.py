@@ -214,14 +214,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         for several configuration options:
         
         - Split the input data `X` into sliding windows of length `l_atoms`.
-        - Use the entire input as a single window.
-        - Discard training windows whose L2-norm is below a specified
-          threshold.
+        - Use non-overlapping windows when no step is specified.
+        - Discard training windows whose L2 norm is at or below a specified
+          relative threshold.
 
-        The splitting behavior depends on the `step` parameter. If `step` is
-        `None`, the entire input is treated as a single window. Otherwise,
-        overlapping patches of size `l_atoms` are created with the specified
-        step size.
+        The step determines the spacing of windows of length `l_atoms`.
 
         Parameters
         ----------
@@ -230,8 +227,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             greater than the dictionary's atom size.
 
         y_true : ndarray of shape (n_samples,)
-            Labels corresponding to the samples in `X`. The length of `y_true`
-            must equal the number of samples in `X`.
+            One label per sample in `X`. The class labels must be consecutive
+            integers starting from 1.
 
         l_atoms : int
             Length of the dictionary's atoms.
@@ -242,12 +239,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         step : int, optional
             The step size for splitting input samples into patches of length
             `l_atoms`. If not specified, it is set the same (`step = l_atoms`)
-            so that all information abailable is extracted from `X` without any
-            repetition (overlap).
+            so windows are extracted without overlap.
 
         threshold : float, optional
             L2-norm threshold (relative to the maximum L2-norm in each strain).
-            Training windows with L2-norm below this value will be discarded.
+            Training windows with L2 norm at or below the resulting cutoff
+            are discarded.
             Default is 0 (only null arrays are discarded).
 
         random_seed : int, optional
@@ -272,8 +269,23 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         number of input strains per class.
 
         """
+        X = np.asarray(X)
+        if X.ndim != 2:
+            raise ValueError("'X' must be a 2d-array")
         if not isinstance(y_true, np.ndarray):
             raise TypeError("'y_true' must be a numpy array.")
+        if y_true.ndim != 1 or len(y_true) != len(X):
+            raise ValueError("'y_true' must be a 1d-array with one label per sample")
+        if len(y_true) == 0:
+            raise ValueError("'X' and 'y_true' must not be empty")
+        if not np.issubdtype(y_true.dtype, np.integer):
+            raise TypeError("'y_true' labels must be integers")
+
+        classes = np.unique(y_true)
+        if not np.array_equal(classes, np.arange(1, len(classes) + 1)):
+            raise ValueError("labels in 'y_true' must be consecutive integers starting from 1")
+        # Bincount requires a signed integer dtype and all labels now fit.
+        y_true = y_true.astype(np.intp, copy=False)
         
         if X.shape[1] < l_atoms:
             raise ValueError("X must have at least 'l_atoms' features.")
@@ -282,9 +294,6 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         i_sorted = np.argsort(y_true)
         y_true = y_true[i_sorted]
         X = X[i_sorted]
-
-        if y_true[0] != 1:
-            raise ValueError("labels in 'y_true' must be integers starting from 1")
 
         if step is None:
             step = l_atoms

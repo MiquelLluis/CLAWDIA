@@ -126,17 +126,17 @@ def test_fit_restores_numpy_random_state(monkeypatch, fails):
 # Parameterized input validation
 # -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("invalid_y_true", [
-    [1, 1, 2],  # List instead of ndarray
-    np.array([1.5, 2.0, 1.0]),  # Float labels
-    np.array([0, 0, 1])  # Labels starting at 0
-], ids=["list_labels", "float_labels", "zero_based_labels"])
-def test_fit_input_validation(invalid_y_true, default_model):
-    """Verify proper error handling for invalid y_true configurations."""
-    X = np.random.randn(len(invalid_y_true), 20)
-    
-    with pytest.raises((TypeError, ValueError)):
-        default_model.fit(X, y_true=invalid_y_true, l_atoms=20, iterations=10)
+@pytest.mark.parametrize(("labels", "error", "message"), [
+    ([1, 1, 2], TypeError, "must be a numpy array"),
+    (np.array([1.0, 1.0, 2.0]), TypeError, "labels must be integers"),
+    (np.array([0, 0, 1]), ValueError, "consecutive integers starting from 1"),
+    (np.array([1, 1, 3]), ValueError, "consecutive integers starting from 1"),
+    (np.array([1, 2]), ValueError, "one label per sample"),
+    (np.array([[1], [1], [2]]), ValueError, "one label per sample"),
+])
+def test_fit_rejects_invalid_labels(labels, error, message, default_model):
+    with pytest.raises(error, match=message):
+        default_model.fit(np.ones((3, 5)), y_true=labels, l_atoms=5, iterations=1)
 
 
 # -----------------------------------------------------------------------------
@@ -167,10 +167,8 @@ def test_threshold_filtering(reproducibility_data, default_model, training_confi
     training_config_copy = training_config.copy()
     training_config_copy['threshold'] = 1
     
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(ValueError, match="insufficient effective training windows"):
         default_model.fit(X, y_true=y_true, **training_config_copy)
-    
-    assert "not enough training samples" in str(excinfo.value)
 
 
 # -----------------------------------------------------------------------------
