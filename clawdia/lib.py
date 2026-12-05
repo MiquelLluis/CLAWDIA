@@ -178,7 +178,7 @@ def semibool_bisect(f, a, b, args=(), xtol=_xtol, rtol=_rtol, maxiter=100, verbo
 def extract_patches(
     signals, *, patch_size, n_patches=None, random_state=None,
     step=1, limits=None, patch_min=1, l2_normed=False,
-    return_norm_coefs=False, allow_allzeros=True
+    return_norm_coefs=False, allow_allzeros=True, allow_padding=False
 ) -> tuple[NDArray, NDArray] | NDArray:
     """Extract patches from 'signals'.
 
@@ -231,6 +231,11 @@ def extract_patches(
         If False, exclude all-zero patches. Random sampling uses only signals
         that have an eligible nonzero window and raises ValueError if there
         are no such windows.
+
+    allow_padding: bool, optional
+        If True, pad the signal on the right so its last sample is covered.
+        This requires a positive step no larger than the patch size.
+        By default, only full patches of the original signal are extracted.
     
     """
     if signals.ndim > 2:
@@ -261,14 +266,27 @@ def extract_patches(
 
     rng = np.random.Generator(np.random.PCG64(random_state))
     n_signals, l_signals = signals.shape
-    max_pps = (l_signals - patch_size) / step + 1
-    if not max_pps.is_integer() and limits is None and n_signals == 1:
+    if allow_padding:
+        if not 1 <= step <= patch_size:
+            raise ValueError("'step' must be positive and no larger than 'patch_size'")
+        if l_signals == 0:
+            raise ValueError("'signals' must contain at least one sample")
+        if l_signals < patch_size:
+            padding = patch_size - l_signals
+        else:
+            padding = (patch_size - l_signals) % step
+        if padding:
+            signals = np.pad(signals, ((0, 0), (0, padding)))
+            l_signals = signals.shape[1]
+
+    trailing = (l_signals - patch_size) % step
+    if trailing and l_signals >= patch_size and limits is None and n_signals == 1:
         warnings.warn(
             "'signals' cannot be fully divided into patches, the last"
-            f" {(max_pps-1)*step % step:.0f} bins of each signal will be left out",
+            f" {trailing} bins of each signal will be left out",
             RuntimeWarning
         )
-    max_pps = int(max_pps)
+    max_pps = max(0, (l_signals - patch_size) // step + 1)
 
 
     

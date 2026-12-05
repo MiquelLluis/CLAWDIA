@@ -235,6 +235,24 @@ def test_reconstruct_minibatch(dico_trained, reconstructions_input, reconstructi
     np.testing.assert_array_almost_equal(reconstructions, reconstructions_target, decimal=9)
 
 
+@pytest.mark.parametrize("signal", [np.array([3.0]), np.arange(1.0, 6.0)])
+def test_reconstruction_keeps_the_input_length_when_padding(signal):
+    model = DictionarySpams(dict_init=np.eye(2), ignore_completeness=True)
+    padded = np.pad(signal, (0, 1))
+    kwargs = dict(sc_lambda=0.05, step=2, normed=False, numThreads=1)
+    expected = model.reconstruct(padded, **kwargs)[:signal.size]
+
+    assert expected[-1] > 0
+    np.testing.assert_allclose(model.reconstruct(signal, **kwargs), expected)
+    np.testing.assert_allclose(
+        model.reconstruct_batch(signal[None], **kwargs), expected[None]
+    )
+    np.testing.assert_allclose(
+        model.reconstruct_minibatch(signal[None], verbose=False, **kwargs),
+        expected[None],
+    )
+
+
 def test_reconstruct_iterative_minibatch(dico_trained, reconstructions_iterative_input,
                                          reconstructions_iterative_target,
                                          reconstructions_iterative_residuals_target,

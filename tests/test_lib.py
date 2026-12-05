@@ -104,16 +104,14 @@ class TestExtractPatches:
         signal = np.arange(127)
 
         patches = lib.extract_patches(
-            signal, 
+            signal,
             patch_size=patch_size,
-            step=step
+            step=step,
+            allow_padding=True,
         )
 
-        n_patches = int(np.ceil((len(signal) - patch_size) / step) + 1)
-        assert patches.shape == (n_patches, patch_size)
-
-        len_pad = patch_size - (len(signal) - patch_size) % step
-        assert np.all(patches[-1,-len_pad:]==0)  # Only valid for this example.
+        assert patches.shape == (5, patch_size)
+        np.testing.assert_array_equal(patches[-1], np.r_[signal[64:], 0])
 
     # Test random extraction
     def test_random_extraction_reproducible(self, basic_1d_signal):

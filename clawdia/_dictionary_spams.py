@@ -307,7 +307,8 @@ class DictionarySpams:
             patch_size=self.a_length,
             step=step,
             l2_normed=True,
-            return_norm_coefs=True
+            return_norm_coefs=True,
+            allow_padding=True
         )
         code = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
@@ -318,7 +319,7 @@ class DictionarySpams:
         )
         patches = ((self.components.T @ code) * norms).T
 
-        signal_rec = lib.reconstruct_from_patches_1d(patches, step)
+        signal_rec = lib.reconstruct_from_patches_1d(patches, step)[:signal.size]
 
         return signal_rec, code
 
@@ -335,7 +336,9 @@ class DictionarySpams:
 
         step : int, 1 by default
             Sample interval between each patch extracted from signal.
-            Determines the number of patches to be extracted. 1 by default.
+            Must be no larger than the atom length. Zero padding is used when
+            needed to cover the last sample, and the result is trimmed to the
+            input length.
 
         normed : boolean, True by default
             Normalize the result to the maximum absolute value.
@@ -373,7 +376,7 @@ class DictionarySpams:
 
         patches, norms = lib.extract_patches(
             strains, patch_size=self.a_length, step=step, l2_normed=normed_windows,
-            return_norm_coefs=True
+            return_norm_coefs=True, allow_padding=True
         )
         codes = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
@@ -390,7 +393,8 @@ class DictionarySpams:
 
         reconstructions = np.empty_like(strains)
         for i in range(ns):
-            reconstructions[i] = lib.reconstruct_from_patches_1d(patches[i], step)
+            reconstruction = lib.reconstruct_from_patches_1d(patches[i], step)
+            reconstructions[i] = reconstruction[:strains.shape[1]]
 
         return reconstructions
 
