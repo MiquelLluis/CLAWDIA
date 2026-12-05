@@ -1,0 +1,37 @@
+{
+  "clean": {
+    "classes": {"SG": 1, "G": 2, "RD": 3},
+    "n_waves_per_class": 5,
+    "wave_parameters_limits": {
+      "mf0": 100,
+      "Mf0": 200,
+      "mQ": 10,
+      "MQ": 20,
+      "mhrss": 0.001,
+      "Mhrss": 1,
+      "mT": 0.01,
+      "MT": 0.5
+    },
+    "max_length": 2048,
+    "peak_time_max_length": 0.5,
+    "amp_threshold": 0.01,
+    "tukey_alpha": 0.1,
+    "fs": 2048,
+    "random_seed": 42
+  },
+  "noise": {
+    "psd": "noise_psd.txt",
+    "length": 16384,
+    "freq_cutoff": 20,
+    "random_seed": 42
+  },
+  "injections": {
+    "snr": 15,
+    "pad": 1024,
+    "freq_butter_order": 5,
+    "snr_window": ["tukey", 0.1],
+    "randomize_noise": true,
+    "random_seed": 42,
+    "injections_per_snr": 1
+  }
+}

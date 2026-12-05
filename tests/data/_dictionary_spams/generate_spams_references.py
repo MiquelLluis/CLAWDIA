@@ -67,12 +67,6 @@ Read the configuration, initialize the dictionary, select training patches,
 perform initial training, and compute the three reconstruction references.
 Then continue training to record the warm-start result. Validate the numerical
 arrays before saving them.
-
-LEGACY NOTE: the old notebook ran reconstructions after warm start. Now
-reconstruction references deliberately use the state before warm start,
-matching the reference fixture. The obsolete ``optimum_reconstruct.npz``
-example is not generated: the current optimized-reconstruction method has
-analytical tests instead.
 """
 
 import argparse

@@ -72,3 +72,16 @@ These are a collection of guiding points based on those documented in [NumPy](ht
 > Generating new reference data does not validate it. Investigate differences before changing an accepted baseline, and generate candidates separately for review. Never replace references simply to make a failing test pass; changes may come from defects, intentional algorithm changes, dependencies, inputs, configuration, or unsuitable tolerances.
 
 Files under `tests/data/` are not necessarily scientific ground truth. The [SPAMS reference README](data/_dictionary_spams/README.md) describes its accepted baseline set and candidate-generation procedure.
+
+
+### Generating training data
+
+`tests/data/generate_training_data.py` regenerates `strains_clean.npz` and `strains_injected.npz` from its associated JSON configuration and `noise_psd.txt`. It uses [GWADAMA v0.4.0](https://github.com/MiquelLluis/GWADAMA/tree/v0.4.0) for clean waveform synthesis and preserves the filtering, noise sampling, and SNR calculation from the [original data-generation notebook](https://github.com/MiquelLluis/CLAWDIA/blob/b6719f2f6e25803b181936ed09c32ae4ae471c50/tests/Data%20generation%20%28outdated%20API%20calls%29.ipynb).
+
+From the repository root, generate a candidate in a separate directory.
+
+```bash
+python tests/data/generate_training_data.py --output-dir /tmp/clawdia-training-data-check
+```
+
+On Linux x86_64 with Python 3.11.13, NumPy 1.26.4, and SciPy 1.16.0, both archives match the arrays from rerunning the notebook with its historical GWADAMA and SNR code. Against the committed injected fixture, the largest absolute difference is `1.6001089342410069e-13`.
