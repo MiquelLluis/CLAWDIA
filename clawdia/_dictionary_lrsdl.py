@@ -8,6 +8,10 @@ from . import lib
 class DictionaryLRSDL(dictol.LRSDL.LRSDL):
     """Interface for the Low-Rank Shared Dictionary Learning class.
 
+    The fitted arrays ``D`` and ``D0`` retain Dictol's column-atom layout
+    with shape ``(atom_length, number_of_atoms)``. This specifies the axes
+    independently of the arrays' memory order.
+
     Attributes
     ----------
     t_train : float

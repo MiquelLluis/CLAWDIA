@@ -34,7 +34,11 @@ class Pipeline:
         self.dico_clas_params = dico_clas_params
 
     def __call__(self, strains, with_losses=False, with_preprocessed=False):
-        """Return predictions, with optional losses and preprocessed signals."""
+        """Classify strains of shape ``(n_signals, n_samples)``.
+
+        Return labels by default. When requested, append losses and
+        preprocessed strains in that order.
+        """
         chewed = self._preprocess(strains)
         results = self._predict(chewed, with_losses=with_losses)
         if with_preprocessed:

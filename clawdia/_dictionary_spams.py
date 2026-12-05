@@ -33,6 +33,10 @@ class DictionarySpams:
     (such as iterative reconstruction), and the ability to easily save and
     load the dictionary's state.
 
+    CLAWDIA stores atoms as rows in C-contiguous arrays of shape
+    ``(d_size, a_length)``. The wrapper transposes these arrays when calling
+    SPAMS, which expects atoms as columns in Fortran-contiguous arrays.
+
     Attributes
     ----------
     dict_init : ndarray
