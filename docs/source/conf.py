@@ -3,15 +3,17 @@
 # Ensure Sphinx can find the 'clawdia' package
 import os
 import sys
+
 sys.path.insert(0, os.path.abspath('../..'))
 
 # -- Project information -----------------------------------------------------
 
 project = 'CLAWDIA'
-copyright = '2025, Miquel Lluís Llorens Monteagudo'
+copyright = '2026, Miquel Lluís Llorens Monteagudo'
 author = 'Miquel Lluís Llorens Monteagudo'
 
 from clawdia import __version__ as version
+
 release = version
 
 
