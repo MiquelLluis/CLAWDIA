@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from dictol.LRSDL import LRSDL
 
 import clawdia
 from clawdia.dictionaries import DictionaryLRSDL
@@ -94,6 +95,31 @@ def test_reproducibility(reference_model, trained_model):
         "Class-specific dictionary differs from reference")
     assert np.allclose(trained_model.D0, reference_model.D0, atol=1e-6), (
         "Shared dictionary differs from reference")
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_fit_restores_numpy_random_state(monkeypatch, fails):
+    def fake_fit(self, *args, **kwargs):
+        assert np.random.random() == np.random.RandomState(11).random_sample()
+        if fails:
+            raise RuntimeError("training failed")
+
+    monkeypatch.setattr(LRSDL, "fit", fake_fit)
+    model = DictionaryLRSDL(k=1, k0=1)
+    samples = np.ones((4, 3))
+    labels = np.array([1, 1, 2, 2])
+    settings = dict(y_true=labels, l_atoms=3, iterations=1, random_seed=11)
+    previous_state = np.random.get_state()
+    try:
+        np.random.seed(123)
+        if fails:
+            with pytest.raises(RuntimeError, match="training failed"):
+                model.fit(samples, **settings)
+        else:
+            model.fit(samples, **settings)
+        assert np.random.random() == np.random.RandomState(123).random_sample()
+    finally:
+        np.random.set_state(previous_state)
 
 
 # -----------------------------------------------------------------------------
