@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>clawdia._dictionary_lrsdl &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia._dictionary_lrsdl &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="../../_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="../../_static/documentation_options.js?v=215e94d7"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/clawdia/_dictionary_lrsdl';</script>
@@ -46,7 +46,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -97,9 +97,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="../../index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="../../_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -318,6 +318,10 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">DictionaryLRSDL</span><span class="p">(</span><span class="n">dictol</span><span class="o">.</span><span class="n">LRSDL</span><span class="o">.</span><span class="n">LRSDL</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Interface for the Low-Rank Shared Dictionary Learning class.</span>
 
+<span class="sd">    The fitted arrays ``D`` and ``D0`` retain Dictol&#39;s column-atom layout</span>
+<span class="sd">    with shape ``(atom_length, number_of_atoms)``. This specifies the axes</span>
+<span class="sd">    independently of the arrays&#39; memory order.</span>
+
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    t_train : float</span>
@@ -529,14 +533,11 @@
 <span class="sd">        for several configuration options:</span>
 <span class="sd">        </span>
 <span class="sd">        - Split the input data `X` into sliding windows of length `l_atoms`.</span>
-<span class="sd">        - Use the entire input as a single window.</span>
-<span class="sd">        - Discard training windows whose L2-norm is below a specified</span>
-<span class="sd">          threshold.</span>
+<span class="sd">        - Use non-overlapping windows when no step is specified.</span>
+<span class="sd">        - Discard training windows whose L2 norm is at or below a specified</span>
+<span class="sd">          relative threshold.</span>
 
-<span class="sd">        The splitting behavior depends on the `step` parameter. If `step` is</span>
-<span class="sd">        `None`, the entire input is treated as a single window. Otherwise,</span>
-<span class="sd">        overlapping patches of size `l_atoms` are created with the specified</span>
-<span class="sd">        step size.</span>
+<span class="sd">        The step determines the spacing of windows of length `l_atoms`.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -545,8 +546,8 @@
 <span class="sd">            greater than the dictionary&#39;s atom size.</span>
 
 <span class="sd">        y_true : ndarray of shape (n_samples,)</span>
-<span class="sd">            Labels corresponding to the samples in `X`. The length of `y_true`</span>
-<span class="sd">            must equal the number of samples in `X`.</span>
+<span class="sd">            One label per sample in `X`. The class labels must be consecutive</span>
+<span class="sd">            integers starting from 1.</span>
 
 <span class="sd">        l_atoms : int</span>
 <span class="sd">            Length of the dictionary&#39;s atoms.</span>
@@ -557,12 +558,12 @@
 <span class="sd">        step : int, optional</span>
 <span class="sd">            The step size for splitting input samples into patches of length</span>
 <span class="sd">            `l_atoms`. If not specified, it is set the same (`step = l_atoms`)</span>
-<span class="sd">            so that all information abailable is extracted from `X` without any</span>
-<span class="sd">            repetition (overlap).</span>
+<span class="sd">            so windows are extracted without overlap.</span>
 
 <span class="sd">        threshold : float, optional</span>
 <span class="sd">            L2-norm threshold (relative to the maximum L2-norm in each strain).</span>
-<span class="sd">            Training windows with L2-norm below this value will be discarded.</span>
+<span class="sd">            Training windows with L2 norm at or below the resulting cutoff</span>
+<span class="sd">            are discarded.</span>
 <span class="sd">            Default is 0 (only null arrays are discarded).</span>
 
 <span class="sd">        random_seed : int, optional</span>
@@ -587,8 +588,23 @@
 <span class="sd">        number of input strains per class.</span>
 
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;X&#39; must be a 2d-array&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;&#39;y_true&#39; must be a numpy array.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">y_true</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;y_true&#39; must be a 1d-array with one label per sample&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;X&#39; and &#39;y_true&#39; must not be empty&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">y_true</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;&#39;y_true&#39; labels must be integers&quot;</span><span class="p">)</span>
+
+        <span class="n">classes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">classes</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">classes</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;labels in &#39;y_true&#39; must be consecutive integers starting from 1&quot;</span><span class="p">)</span>
+        <span class="c1"># Bincount requires a signed integer dtype and all labels now fit.</span>
+        <span class="n">y_true</span> <span class="o">=</span> <span class="n">y_true</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         
         <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">l_atoms</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;X must have at least &#39;l_atoms&#39; features.&quot;</span><span class="p">)</span>
@@ -597,9 +613,6 @@
         <span class="n">i_sorted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
         <span class="n">y_true</span> <span class="o">=</span> <span class="n">y_true</span><span class="p">[</span><span class="n">i_sorted</span><span class="p">]</span>
         <span class="n">X</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">i_sorted</span><span class="p">]</span>
-
-        <span class="k">if</span> <span class="n">y_true</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;labels in &#39;y_true&#39; must be integers starting from 1&quot;</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">step</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">step</span> <span class="o">=</span> <span class="n">l_atoms</span>
@@ -657,12 +670,17 @@
             <span class="p">)</span>
 
         <span class="c1"># Train the dictionary</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">random_seed</span><span class="p">)</span>
-        <span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="p">()</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
-            <span class="n">X_filtered</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">y_filtered</span><span class="p">,</span> <span class="n">iterations</span><span class="o">=</span><span class="n">iterations</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span> <span class="n">show_after</span><span class="o">=</span><span class="n">show_after</span>
-        <span class="p">)</span>
-        <span class="n">tac</span> <span class="o">=</span> <span class="n">time</span><span class="p">()</span>
+        <span class="n">random_state</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">get_state</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">random_seed</span><span class="p">)</span>
+            <span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="p">()</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">X_filtered</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">y_filtered</span><span class="p">,</span> <span class="n">iterations</span><span class="o">=</span><span class="n">iterations</span><span class="p">,</span>
+                <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span> <span class="n">show_after</span><span class="o">=</span><span class="n">show_after</span>
+            <span class="p">)</span>
+            <span class="n">tac</span> <span class="o">=</span> <span class="n">time</span><span class="p">()</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">set_state</span><span class="p">(</span><span class="n">random_state</span><span class="p">)</span>
         
         <span class="bp">self</span><span class="o">.</span><span class="n">t_train</span> <span class="o">=</span> <span class="n">tac</span> <span class="o">-</span> <span class="n">tic</span></div>
 
@@ -700,9 +718,8 @@
 <span class="sd">            Input signals, with equal or more samples than the atoms&#39;.</span>
 
 <span class="sd">        threshold : float, optional</span>
-<span class="sd">            Loss threshold ABOVE which signals will be marked as &quot;unknown&quot; class,</span>
-<span class="sd">            which corresponds to the label value -1.</span>
-<span class="sd">            Zero by default, all signals will be classified.</span>
+<span class="sd">            Signals with a loss at or above this threshold receive the</span>
+<span class="sd">            &quot;unknown&quot; label -1. Zero disables rejection.</span>
 
 <span class="sd">        offset : int, optional</span>
 <span class="sd">            Index i0 at which to crop the input signals X.</span>
@@ -722,12 +739,27 @@
 <span class="sd">            Only returned if with_losses=True.</span>
 
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="c1"># Cut signals to dico&#39;s length and discard the rest:</span>
-        <span class="n">i0</span> <span class="o">=</span> <span class="n">offset</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;X&#39; must be a 2d-array&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;D&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;the dictionary must be fitted before prediction&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">offset</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
+            <span class="n">offset</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)</span>
+        <span class="p">)</span> <span class="ow">or</span> <span class="n">offset</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;offset&#39; must be a non-negative integer&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Normalize a private copy of the requested window.</span>
+        <span class="n">i0</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">offset</span><span class="p">)</span>
         <span class="n">i1</span> <span class="o">=</span> <span class="n">i0</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">X_cut</span> <span class="o">=</span> <span class="n">X</span><span class="p">[:,</span><span class="n">i0</span><span class="p">:</span><span class="n">i1</span><span class="p">]</span>
-        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s1">&#39;ignore&#39;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s1">&#39;ignore&#39;</span><span class="p">):</span>
-            <span class="n">X_cut</span> <span class="o">/=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X_cut</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">i1</span> <span class="o">&gt;</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;X&#39; does not contain enough samples for the requested offset&quot;</span><span class="p">)</span>
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">dtype</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inexact</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span>
+        <span class="n">X_cut</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="n">i0</span><span class="p">:</span><span class="n">i1</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">norms</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X_cut</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">norms</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">norms</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;prediction samples must have finite, non-zero L2 norms&quot;</span><span class="p">)</span>
+        <span class="n">X_cut</span> <span class="o">/=</span> <span class="n">norms</span>
 
         <span class="c1"># E: losses of all strains, shape: (class, strain)</span>
         <span class="n">y_pred</span><span class="p">,</span> <span class="n">E</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">(</span><span class="n">X_cut</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">loss_mat</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -754,8 +786,9 @@
 <span class="sd">            Path to the file where to save the dictionary.</span>
 <span class="sd">        </span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">vars_</span> <span class="o">=</span> <span class="nb">vars</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">savez</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">vars_</span><span class="p">)</span></div>
+        <span class="n">state</span> <span class="o">=</span> <span class="nb">vars</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">state</span><span class="p">[</span><span class="s1">&#39;_clawdia_format_version&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">savez</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="o">**</span><span class="n">state</span><span class="p">)</span></div>
 </div>
 
 
@@ -800,7 +833,7 @@
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

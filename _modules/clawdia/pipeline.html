@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>clawdia.pipeline &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia.pipeline &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="../../_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="../../_static/documentation_options.js?v=215e94d7"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/clawdia/pipeline';</script>
@@ -46,7 +46,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -97,9 +97,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="../../index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="../../_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -333,7 +333,7 @@
 <div class="viewcode-block" id="Pipeline.__init__">
 <a class="viewcode-back" href="../../clawdia.pipeline.html#clawdia.pipeline.Pipeline.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dico_den</span><span class="p">,</span> <span class="n">dico_den_params</span><span class="p">,</span> <span class="n">dico_clas</span><span class="p">,</span> <span class="n">dico_clas_params</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">dico_den</span><span class="o">.</span><span class="n">components</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">dico_clas</span><span class="o">.</span><span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">dico_den</span><span class="o">.</span><span class="n">components</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">dico_clas</span><span class="o">.</span><span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">&quot;the length of the atoms of the denoising dictionary must be shorter&quot;</span>
                 <span class="s2">&quot; or equal to the length of the atoms of the classification dictionary&quot;</span>
@@ -347,15 +347,22 @@
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">strains</span><span class="p">,</span> <span class="n">with_losses</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">with_preprocessed</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Classify strains of shape ``(n_signals, n_samples)``.</span>
+
+<span class="sd">        Return labels by default. When requested, append losses and</span>
+<span class="sd">        preprocessed strains in that order.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">chewed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess</span><span class="p">(</span><span class="n">strains</span><span class="p">)</span>
         <span class="n">results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">(</span><span class="n">chewed</span><span class="p">,</span> <span class="n">with_losses</span><span class="o">=</span><span class="n">with_losses</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">with_preprocessed</span><span class="p">:</span>
-            <span class="n">results</span> <span class="o">+=</span> <span class="p">(</span><span class="n">chewed</span><span class="p">,)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+                <span class="n">results</span> <span class="o">=</span> <span class="p">(</span><span class="n">results</span><span class="p">,)</span>
+            <span class="n">results</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">results</span><span class="p">,</span> <span class="n">chewed</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">results</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_preprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">strains</span><span class="p">):</span>
         <span class="c1"># Denoise + norm</span>
-        <span class="n">pps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dico_den</span><span class="o">.</span><span class="n">reconstruct_minibatch</span><span class="p">(</span><span class="n">strains</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">normed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">dico_den_params</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">pps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dico_den</span><span class="o">.</span><span class="n">reconstruct_minibatch</span><span class="p">(</span><span class="n">strains</span><span class="p">,</span> <span class="n">normed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">dico_den_params</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pps</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">strains</span><span class="p">,</span> <span class="n">with_losses</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
@@ -403,7 +410,7 @@
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

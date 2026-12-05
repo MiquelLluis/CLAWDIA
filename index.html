@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>&lt;no title&gt; &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>&lt;no title&gt; &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="_static/documentation_options.js?v=215e94d7"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'index';</script>
@@ -48,7 +48,7 @@
     <link rel="next" title="API Documentation" href="modules.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -99,9 +99,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="#" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -330,15 +330,14 @@ Publicly available at <a class="reference external" href="https://hdl.handle.net
 <p>Users of clawdia are kindly requested to cite the corresponding framework paper
 when using the software in academic work:</p>
 <blockquote>
-<div><p>M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2025,
-“CLAWDIA: A dictionary learning framework for gravitational-wave data
+<div><p>M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2026,
+“CLAWDIA: a dictionary learning framework for gravitational-wave data
 analysis”,
-arXiv:2511.16750 [astro-ph.IM], https://arxiv.org/abs/2511.16750,
-submitted to Machine Learning: Science and Technology (IOP Publishing).</p>
+Machine Learning: Science and Technology 7(4), 045014.
+Open access at <a class="reference external" href="https://doi.org/10.1088/2632-2153/ae7e3a">https://doi.org/10.1088/2632-2153/ae7e3a</a></p>
 </div></blockquote>
-<p>The arXiv version should be taken as the primary reference for clawdia, and
-provides further details together with illustrative applications to real and
-simulated GW data.</p>
+<p>The published article is the primary reference for clawdia and provides further
+details and examples using real and simulated GW data.</p>
 <div style="margin-top: 30px; margin-bottom: 30px; text-align: center;">
     <a href="modules.html" style="
         display: inline-block;
@@ -351,7 +350,16 @@ simulated GW data.</p>
     ">
         Explore the Documentation
     </a>
-</div><div class="toctree-wrapper compound">
+</div><p class="rubric">Installation</p>
+<p>From the root of a CLAWDIA checkout, run the following command to install
+the package and its runtime dependencies.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m pip install .</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">[project]</span></code> section of
+<a class="reference download internal" download="" href="_downloads/b1a06b74a5029dcb8d0e6f89eae200a3/pyproject.toml"><code class="xref download docutils literal notranslate"><span class="pre">pyproject.toml</span></code></a> declares the Python
+requirement and runtime dependencies.</p>
+<div class="toctree-wrapper compound">
 </div>
 
 
@@ -403,7 +411,7 @@ simulated GW data.</p>
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

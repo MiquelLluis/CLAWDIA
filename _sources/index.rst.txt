@@ -31,9 +31,18 @@
     </div>
 
 
-.. literalinclude:: ../../requirements.txt
-    :language: none
-    :caption: Required Dependencies
+.. rubric:: Installation
+
+From the root of a CLAWDIA checkout, run the following command to install
+the package and its runtime dependencies.
+
+.. code-block:: console
+
+   python -m pip install .
+
+The ``[project]`` section of
+:download:`pyproject.toml <../../pyproject.toml>` declares the Python
+requirement and runtime dependencies.
 
 
 

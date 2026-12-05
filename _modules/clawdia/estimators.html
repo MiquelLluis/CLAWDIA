@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>clawdia.estimators &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia.estimators &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="../../_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="../../_static/documentation_options.js?v=215e94d7"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/clawdia/estimators';</script>
@@ -46,7 +46,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -97,9 +97,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="../../index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="../../_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -325,7 +325,7 @@
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.mse">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">mse</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Mean Squared Error.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">x</span><span class="o">-</span><span class="n">y</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span></div>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">x</span><span class="o">-</span><span class="n">y</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span></div>
 
 
 
@@ -439,69 +439,87 @@
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.softmax">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">softmax</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Softmax probability distribution.&quot;&quot;&quot;</span>
-    <span class="n">coefs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">coefs</span> <span class="o">/</span> <span class="n">coefs</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">sp</span><span class="o">.</span><span class="n">special</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_positive_frequency_weights</span><span class="p">(</span><span class="n">n_samples</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the usable rFFT bins and their inverse PSD weights.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">at</span><span class="p">)</span> <span class="ow">or</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;at&#39; must be a positive finite number&quot;</span><span class="p">)</span>
+    <span class="n">start</span><span class="p">,</span> <span class="n">stop</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="n">n_samples</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="k">if</span> <span class="n">psd</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">slice</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">),</span> <span class="mf">1.0</span>
+
+    <span class="n">psd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">psd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">psd</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">psd</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">psd</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;psd&#39; must have shape (2, M), with M &gt;= 2&quot;</span><span class="p">)</span>
+    <span class="n">psd_freqs</span><span class="p">,</span> <span class="n">psd_values</span> <span class="o">=</span> <span class="n">psd</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">psd_freqs</span><span class="p">))</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">psd_freqs</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;PSD frequencies must be finite and strictly increasing&quot;</span><span class="p">)</span>
+
+    <span class="n">frequencies</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfftfreq</span><span class="p">(</span><span class="n">n_samples</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">at</span><span class="p">)</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">frequencies</span><span class="p">,</span> <span class="n">psd_freqs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;left&#39;</span><span class="p">))</span>
+    <span class="n">stop</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">stop</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">frequencies</span><span class="p">,</span> <span class="n">psd_freqs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;right&#39;</span><span class="p">))</span>
+    <span class="n">band</span> <span class="o">=</span> <span class="nb">slice</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">)</span>
+    <span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">frequencies</span><span class="p">[</span><span class="n">band</span><span class="p">],</span> <span class="n">psd_freqs</span><span class="p">,</span> <span class="n">psd_values</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">power</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">power</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;PSD must be finite and positive at the included FFT bins&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">band</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">power</span>
 
 
 <div class="viewcode-block" id="inner_product_weighted">
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.inner_product_weighted">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">inner_product_weighted</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="s1">&#39;hann&#39;</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the weighted inner product (x|y) between two signals.</span>
-<span class="sd">    </span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    x, y: ndarray</span>
-<span class="sd">        Signals to compare.</span>
+<span class="sd">    x, y : ndarray</span>
+<span class="sd">        Real one-dimensional signals of the same length.</span>
+<span class="sd">    at : float</span>
+<span class="sd">        Sample time step in seconds.</span>
+<span class="sd">    psd : array-like, optional</span>
+<span class="sd">        One-sided noise PSD with frequencies in the first row and powers</span>
+<span class="sd">        in the second. It is interpolated onto FFT bins within its bounds.</span>
+<span class="sd">    window : str, tuple, ndarray or None, optional</span>
+<span class="sd">        Window applied to both signals. With None, use the unwindowed signals.</span>
 
-<span class="sd">    at: float</span>
-<span class="sd">        Sample time step.</span>
-<span class="sd">    </span>
-<span class="sd">    psd: 2d-array, optional</span>
-<span class="sd">        PSD to weight the overlap, will be linearly interpolated to the right frequencies.</span>
-<span class="sd">        psd[0] = frequencies</span>
-<span class="sd">        psd[1] = psd samples</span>
-<span class="sd">    </span>
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    After windowing, the zero-frequency bin and the Nyquist bin for even</span>
+<span class="sd">    lengths are excluded. Both PSD endpoints are eligible when they coincide</span>
+<span class="sd">    with an included bin. The frequency spacing is computed before cropping.</span>
+<span class="sd">    With the same PSD and window, the inner product of a signal with itself</span>
+<span class="sd">    equals its squared SNR.</span>
+
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
 <span class="sd">    [1]: Eq. 12, DOI: 10.48550/arxiv.2210.06194</span>
-<span class="sd">    </span>
-<span class="sd">    &quot;&quot;&quot;</span>    
-    <span class="n">ns</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">ns</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;x&#39; and &#39;y&#39; must be nonempty one-dimensional signals&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">y</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;both &#39;x&#39; and &#39;y&#39; must be of the same length&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isrealobj</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;x&#39; cannot be complex&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;x&#39; cannot be complex&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isrealobj</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;y&#39; cannot be complex&quot;</span><span class="p">)</span>
-    
-    <span class="n">w_array</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">ns</span><span class="p">)</span>
-    
-    <span class="c1"># rFFT</span>
-    <span class="n">hx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">w_array</span><span class="p">)</span>
-    <span class="n">hy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">y</span> <span class="o">*</span> <span class="n">w_array</span><span class="p">)</span>
-    <span class="n">ff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfftfreq</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">at</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;y&#39; cannot be complex&quot;</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">psd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># Lowest and highest frequency cut-off taken from the given psd</span>
-        <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span> <span class="o">=</span> <span class="n">psd</span><span class="p">[</span><span class="mi">0</span><span class="p">][[</span><span class="mi">0</span><span class="p">,</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
-        <span class="n">i_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ff</span><span class="p">,</span> <span class="n">f_min</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;left&#39;</span><span class="p">)</span>
-        <span class="n">i_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ff</span><span class="p">,</span> <span class="n">f_max</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;right&#39;</span><span class="p">)</span>
-        
-        <span class="n">hx</span> <span class="o">=</span> <span class="n">hx</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-        <span class="n">hy</span> <span class="o">=</span> <span class="n">hy</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-        <span class="n">ff</span> <span class="o">=</span> <span class="n">ff</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-    
-    <span class="n">af</span> <span class="o">=</span> <span class="n">ff</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    
-    <span class="c1"># Compute (x|y)</span>
-    <span class="k">if</span> <span class="n">psd</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">inner</span> <span class="o">=</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">af</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">hx</span> <span class="o">*</span> <span class="n">hy</span><span class="o">.</span><span class="n">conj</span><span class="p">())</span><span class="o">.</span><span class="n">real</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">psd_interp</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">interpolate</span><span class="o">.</span><span class="n">interp1d</span><span class="p">(</span><span class="o">*</span><span class="n">psd</span><span class="p">,</span> <span class="n">bounds_error</span><span class="o">=</span><span class="kc">True</span><span class="p">)(</span><span class="n">ff</span><span class="p">)</span>
-        <span class="n">inner</span> <span class="o">=</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">af</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">hx</span> <span class="o">*</span> <span class="n">hy</span><span class="o">.</span><span class="n">conj</span><span class="p">())</span> <span class="o">/</span> <span class="n">psd_interp</span><span class="p">)</span><span class="o">.</span><span class="n">real</span>
-    
-    <span class="k">return</span> <span class="n">inner</span></div>
+    <span class="n">band</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="n">_positive_frequency_weights</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">band</span><span class="o">.</span><span class="n">stop</span> <span class="o">&lt;=</span> <span class="n">band</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+
+    <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">window</span><span class="p">):</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+
+    <span class="n">hx</span> <span class="o">=</span> <span class="n">at</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">window</span><span class="p">)[</span><span class="n">band</span><span class="p">]</span>
+    <span class="n">hy</span> <span class="o">=</span> <span class="n">hx</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="n">y</span> <span class="k">else</span> <span class="n">at</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">y</span> <span class="o">*</span> <span class="n">window</span><span class="p">)[</span><span class="n">band</span><span class="p">]</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">df</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">hx</span> <span class="o">*</span> <span class="n">hy</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span> <span class="o">*</span> <span class="n">weights</span><span class="p">)</span><span class="o">.</span><span class="n">real</span><span class="p">)</span></div>
 
 
 
@@ -583,152 +601,113 @@
 <div class="viewcode-block" id="match">
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.match">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">psd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;tukey&#39;</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">return_lag</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Time/phase–maximised match between two (whitened) signals.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the cyclic time- and phase-maximised match of two real signals.</span>
 
-<span class="sd">    This computes the PSD-weighted, normalised inner product maximised over</span>
-<span class="sd">    a cyclic time shift (lag) and over phase (by taking the absolute value).</span>
-
-<span class="sd">    TODO: The values don&#39;t seem to match exactly PyCBC&#39;s `match` function. Check.</span>
+<span class="sd">    The magnitude of the complex positive-frequency correlation maximises</span>
+<span class="sd">    over a global phase rotation at each integer-sample lag. Frequencies</span>
+<span class="sd">    are selected as in the weighted inner product.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    x, y : ndarray</span>
-<span class="sd">        Signals to compare (same length).</span>
-<span class="sd">    at : float</span>
-<span class="sd">        Sample time step (seconds).</span>
-<span class="sd">    psd : 2d-array, optional</span>
-<span class="sd">        If given, weights the frequency-domain inner product; linearly</span>
-<span class="sd">        interpolated to FFT frequencies. psd[0]=freqs, psd[1]=PSD samples.</span>
-<span class="sd">        If None, the signal is assumed to be whitened, and therefore `at` can</span>
-<span class="sd">        be left `at=1` since it cancels out.</span>
-<span class="sd">    window : str | tuple, optional</span>
-<span class="sd">        Any scipy.signal window spec; applied equally to x and y.</span>
+<span class="sd">    x, y : array-like</span>
+<span class="sd">        Real one-dimensional signals of the same length.</span>
+<span class="sd">    at : float, optional</span>
+<span class="sd">        Sample time step in seconds.</span>
+<span class="sd">    psd : array-like, optional</span>
+<span class="sd">        One-sided noise PSD with frequencies in the first row and powers</span>
+<span class="sd">        in the second. With None, use flat frequency weights.</span>
+<span class="sd">    window : str, tuple, float or None, optional</span>
+<span class="sd">        SciPy window specification applied before the FFT. With None, use</span>
+<span class="sd">        the unwindowed signals.</span>
 <span class="sd">    return_lag : bool, optional</span>
-<span class="sd">        If True, also return (lag_samples, lag_seconds) at which the maximum</span>
-<span class="sd">        match is attained (cyclic correlation notion).</span>
+<span class="sd">        Also return the signed lag as (samples, seconds). A positive lag</span>
+<span class="sd">        means delaying y.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    m : float</span>
-<span class="sd">        Match in [0, 1].</span>
-<span class="sd">    (k, tau) : tuple[int, float], optional</span>
-<span class="sd">        Index lag and time lag in seconds (only if return_lag=True).</span>
+<span class="sd">    float or tuple</span>
+<span class="sd">        The match in [0, 1], optionally with the lag. The match and lag</span>
+<span class="sd">        are zero when the analysed band is empty or either signal has</span>
+<span class="sd">        no power in that band.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
-
-    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;x&#39; and &#39;y&#39; must be nonempty one-dimensional signals&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">y</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;both &#39;x&#39; and &#39;y&#39; must be of the same length&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isrealobj</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isrealobj</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;inputs must be real-valued&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;inputs must contain only finite values&quot;</span><span class="p">)</span>
 
-    <span class="c1"># Window and FFT</span>
-    <span class="n">w</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
-    <span class="n">Xf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">w</span><span class="p">)</span>
-    <span class="n">Yf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">y</span> <span class="o">*</span> <span class="n">w</span><span class="p">)</span>
-    <span class="n">ff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfftfreq</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">at</span><span class="p">)</span>
-
-    <span class="c1"># Optional band-limit from PSD</span>
-    <span class="k">if</span> <span class="n">psd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span> <span class="o">=</span> <span class="n">psd</span><span class="p">[</span><span class="mi">0</span><span class="p">][[</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
-        <span class="n">i_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ff</span><span class="p">,</span> <span class="n">f_min</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;left&#39;</span><span class="p">)</span>
-        <span class="n">i_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ff</span><span class="p">,</span> <span class="n">f_max</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s1">&#39;right&#39;</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">i_min</span><span class="p">,</span> <span class="n">i_max</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Xf</span><span class="o">.</span><span class="n">size</span>
-    <span class="k">if</span> <span class="n">i_max</span> <span class="o">-</span> <span class="n">i_min</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">band</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="n">_positive_frequency_weights</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">band</span><span class="o">.</span><span class="n">stop</span> <span class="o">&lt;=</span> <span class="n">band</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span> <span class="k">if</span> <span class="n">return_lag</span> <span class="k">else</span> <span class="mf">0.0</span>
 
-    <span class="n">df</span> <span class="o">=</span> <span class="n">ff</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">ff</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">ff</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="n">at</span><span class="p">)</span>
-
-    <span class="c1"># Weighting (flat for whitened data)</span>
-    <span class="k">if</span> <span class="n">psd</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">W_band</span> <span class="o">=</span> <span class="mf">1.0</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">psd_interp</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">interpolate</span><span class="o">.</span><span class="n">interp1d</span><span class="p">(</span><span class="o">*</span><span class="n">psd</span><span class="p">,</span> <span class="n">bounds_error</span><span class="o">=</span><span class="kc">True</span><span class="p">)(</span><span class="n">ff</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">])</span>
-        <span class="n">W_band</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">psd_interp</span>
-
-    <span class="n">Xb</span> <span class="o">=</span> <span class="n">Xf</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-    <span class="n">Yb</span> <span class="o">=</span> <span class="n">Yf</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-
-    <span class="c1"># Norms &lt;x|x&gt;, &lt;y|y&gt; (on the band)</span>
-    <span class="n">nx</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">*</span> <span class="n">df</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">Xb</span> <span class="o">*</span> <span class="n">Xb</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span> <span class="o">*</span> <span class="n">W_band</span><span class="p">)</span><span class="o">.</span><span class="n">real</span><span class="p">)</span>
-    <span class="n">ny</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">*</span> <span class="n">df</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">Yb</span> <span class="o">*</span> <span class="n">Yb</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span> <span class="o">*</span> <span class="n">W_band</span><span class="p">)</span><span class="o">.</span><span class="n">real</span><span class="p">)</span>
-    <span class="n">denom</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">nx</span> <span class="o">*</span> <span class="n">ny</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">denom</span><span class="p">)</span> <span class="ow">or</span> <span class="n">denom</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+        <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">x</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="n">y</span> <span class="o">*</span> <span class="n">w</span>
+    <span class="n">sqrt_weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">x</span><span class="p">)[</span><span class="n">band</span><span class="p">]</span> <span class="o">*</span> <span class="n">sqrt_weights</span>
+    <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">y</span><span class="p">)[</span><span class="n">band</span><span class="p">]</span> <span class="o">*</span> <span class="n">sqrt_weights</span>
+    <span class="n">norm_x</span><span class="p">,</span> <span class="n">norm_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">norm_x</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">norm_y</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span> <span class="k">if</span> <span class="n">return_lag</span> <span class="k">else</span> <span class="mf">0.0</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">norm_x</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">norm_y</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;non-finite PSD-weighted signal norm&quot;</span><span class="p">)</span>
 
-    <span class="c1"># Cross-spectrum on the band</span>
-    <span class="n">Xcross_band</span> <span class="o">=</span> <span class="p">(</span><span class="n">Xb</span> <span class="o">*</span> <span class="n">Yb</span><span class="o">.</span><span class="n">conj</span><span class="p">())</span> <span class="o">*</span> <span class="n">W_band</span>
-
-    <span class="c1"># ---- Correct one-sided scaling for irfft ----</span>
-    <span class="n">Z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">)</span>
-    <span class="n">Z</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">df</span> <span class="o">/</span> <span class="n">denom</span><span class="p">)</span> <span class="o">*</span> <span class="n">Xcross_band</span>
-
-    <span class="c1"># Halve all interior bins; keep DC (0) and Nyquist (if present) unhalved</span>
-    <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="n">weights</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
-    <span class="k">if</span> <span class="n">n</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="n">weights</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
-    <span class="n">Z</span> <span class="o">*=</span> <span class="n">weights</span>
-    <span class="c1"># ---------------------------------------------</span>
-
-    <span class="c1"># Correlation vs cyclic lag (irfft has 1/n)</span>
-    <span class="n">cc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">irfft</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">)</span> <span class="o">*</span> <span class="n">n</span>
-
-    <span class="n">k</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cc</span><span class="p">)))</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cc</span><span class="p">[</span><span class="n">k</span><span class="p">]))</span>
-    <span class="c1"># tiny numerical guard</span>
-    <span class="k">if</span> <span class="mf">1.0</span> <span class="o">&lt;</span> <span class="n">m</span> <span class="o">&lt;</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="mf">1e-10</span><span class="p">:</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="mf">1.0</span>
-
+    <span class="c1"># Leave negative frequencies unset to retain both quadratures.</span>
+    <span class="n">cross_spectrum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">complex</span><span class="p">)</span>
+    <span class="n">cross_spectrum</span><span class="p">[</span><span class="n">band</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">X</span> <span class="o">/</span> <span class="n">norm_x</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">Y</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span> <span class="o">/</span> <span class="n">norm_y</span><span class="p">)</span>
+    <span class="n">correlation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">ifft</span><span class="p">(</span><span class="n">cross_spectrum</span><span class="p">))</span> <span class="o">*</span> <span class="n">n</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">correlation</span><span class="p">))</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">correlation</span><span class="p">[</span><span class="n">k</span><span class="p">]),</span> <span class="mf">1.0</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">return_lag</span><span class="p">:</span>
-        <span class="c1"># map to signed lag</span>
-        <span class="n">k_signed</span> <span class="o">=</span> <span class="n">k</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="o">//</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">k</span> <span class="o">-</span> <span class="n">n</span>
-        <span class="n">tau</span> <span class="o">=</span> <span class="n">k_signed</span> <span class="o">*</span> <span class="n">at</span>
-        <span class="k">return</span> <span class="n">m</span><span class="p">,</span> <span class="p">(</span><span class="n">k_signed</span><span class="p">,</span> <span class="n">tau</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">m</span></div>
+        <span class="n">lag</span> <span class="o">=</span> <span class="n">k</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="o">//</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">k</span> <span class="o">-</span> <span class="n">n</span>
+        <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">lag</span><span class="p">,</span> <span class="n">lag</span> <span class="o">*</span> <span class="n">at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span></div>
 
 
 
 <div class="viewcode-block" id="imatch">
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.imatch">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">imatch</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">psd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;tukey&#39;</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">return_lag</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Shorthand for `1 - match()`.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">match</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="o">=</span><span class="n">psd</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="n">window</span><span class="p">,</span> <span class="n">return_lag</span><span class="o">=</span><span class="n">return_lag</span><span class="p">)</span></div>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one minus the match, preserving the lag when requested.&quot;&quot;&quot;</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">match</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="o">=</span><span class="n">psd</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="n">window</span><span class="p">,</span> <span class="n">return_lag</span><span class="o">=</span><span class="n">return_lag</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">return_lag</span><span class="p">:</span>
+        <span class="n">value</span><span class="p">,</span> <span class="n">lag</span> <span class="o">=</span> <span class="n">result</span>
+        <span class="k">return</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">value</span><span class="p">,</span> <span class="n">lag</span>
+    <span class="k">return</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">result</span></div>
 
 
 
 <div class="viewcode-block" id="snr">
 <a class="viewcode-back" href="../../clawdia.estimators.html#clawdia.estimators.snr">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">snr</span><span class="p">(</span><span class="n">strain</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">psd</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;tukey&#39;</span><span class="p">,</span><span class="mf">0.5</span><span class="p">)):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Signal to Noise Ratio.&quot;&quot;&quot;</span>
-    <span class="c1"># rFFT</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute optimal SNR with the weighted inner product&#39;s frequency bins.</span>
+
+<span class="sd">    The standalone FFT calculation uses the same PSD bounds, excluding DC</span>
+<span class="sd">    and the Nyquist bin for even lengths. With the same PSD and window,</span>
+<span class="sd">    its square equals the weighted inner product of the strain with itself.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">strain</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">strain</span><span class="p">)</span>
-    <span class="n">ns</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">strain</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
-        <span class="n">window</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">ns</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">window</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">window</span><span class="p">)</span>
-    <span class="n">hh</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">strain</span> <span class="o">*</span> <span class="n">window</span><span class="p">)</span>
-    <span class="n">ff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfftfreq</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">at</span><span class="p">)</span>
-    <span class="n">af</span> <span class="o">=</span> <span class="n">ff</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">strain</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">strain</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isrealobj</span><span class="p">(</span><span class="n">strain</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;strain&#39; must be a nonempty one-dimensional real signal&quot;</span><span class="p">)</span>
 
-    <span class="c1"># Lowest and highest frequency cut-off taken from the given psd</span>
-    <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span> <span class="o">=</span> <span class="n">psd</span><span class="p">[</span><span class="mi">0</span><span class="p">][[</span><span class="mi">0</span><span class="p">,</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
-    <span class="n">i_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">ff</span> <span class="o">&lt;</span> <span class="n">f_min</span><span class="p">)</span>
-    <span class="n">i_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">ff</span> <span class="o">&lt;</span> <span class="n">f_max</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">i_max</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="n">i_max</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">hh</span><span class="p">)</span>
-    <span class="n">hh</span> <span class="o">=</span> <span class="n">hh</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
-    <span class="n">ff</span> <span class="o">=</span> <span class="n">ff</span><span class="p">[</span><span class="n">i_min</span><span class="p">:</span><span class="n">i_max</span><span class="p">]</span>
+    <span class="n">band</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="n">_positive_frequency_weights</span><span class="p">(</span><span class="n">strain</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">psd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">band</span><span class="o">.</span><span class="n">stop</span> <span class="o">&lt;=</span> <span class="n">band</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
 
-    <span class="c1"># SNR</span>
-    <span class="n">psd_interp</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">interpolate</span><span class="o">.</span><span class="n">interp1d</span><span class="p">(</span><span class="o">*</span><span class="n">psd</span><span class="p">,</span> <span class="n">bounds_error</span><span class="o">=</span><span class="kc">True</span><span class="p">)(</span><span class="n">ff</span><span class="p">)</span>
-    <span class="n">sum_</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">hh</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">psd_interp</span><span class="p">)</span>
-    <span class="n">snr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">at</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">af</span> <span class="o">*</span> <span class="n">sum_</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">window</span><span class="p">):</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">signal</span><span class="o">.</span><span class="n">windows</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">strain</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">snr</span></div>
+    <span class="n">spectrum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">rfft</span><span class="p">(</span><span class="n">strain</span> <span class="o">*</span> <span class="n">window</span><span class="p">)[</span><span class="n">band</span><span class="p">]</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="n">strain</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">at</span><span class="p">)</span>
+    <span class="n">weighted_power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">spectrum</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">weights</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">at</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">df</span> <span class="o">*</span> <span class="n">weighted_power</span><span class="p">)</span></div>
 
 
 
@@ -785,7 +764,7 @@
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

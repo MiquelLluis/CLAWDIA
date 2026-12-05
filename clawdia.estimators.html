@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>clawdia.estimators &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia.estimators &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="_static/documentation_options.js?v=215e94d7"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'clawdia.estimators';</script>
@@ -49,7 +49,7 @@
     <link rel="prev" title="clawdia.dictionaries" href="clawdia.dictionaries.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -100,9 +100,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -378,7 +378,7 @@ psd[1] = psd samples</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.estimators.find_merger">
-<span class="sig-prename descclassname"><span class="pre">clawdia.estimators.</span></span><span class="sig-name descname"><span class="pre">find_merger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">h</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference internal" href="_modules/clawdia/estimators.html#find_merger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.estimators.find_merger" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">clawdia.estimators.</span></span><span class="sig-name descname"><span class="pre">find_merger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">h</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference internal" href="_modules/clawdia/estimators.html#find_merger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.estimators.find_merger" title="Link to this definition">#</a></dt>
 <dd><p>Estimate the index position of the merger in the given strain.</p>
 <p>This could be done with a better estimation model, like a gaussian in
 the case of binary mergers. However for our current project this does not
@@ -388,7 +388,7 @@ make much difference.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.estimators.imatch">
 <span class="sig-prename descclassname"><span class="pre">clawdia.estimators.</span></span><span class="sig-name descname"><span class="pre">imatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">psd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('tukey',</span> <span class="pre">0.5)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_lag</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/estimators.html#imatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.estimators.imatch" title="Link to this definition">#</a></dt>
-<dd><p>Shorthand for <cite>1 - match()</cite>.</p>
+<dd><p>Return one minus the match, preserving the lag when requested.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -398,17 +398,24 @@ make much difference.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>x, y: ndarray</strong></dt><dd><p>Signals to compare.</p>
+<dt><strong>x, y</strong><span class="classifier">ndarray</span></dt><dd><p>Real one-dimensional signals of the same length.</p>
 </dd>
-<dt><strong>at: float</strong></dt><dd><p>Sample time step.</p>
+<dt><strong>at</strong><span class="classifier">float</span></dt><dd><p>Sample time step in seconds.</p>
 </dd>
-<dt><strong>psd: 2d-array, optional</strong></dt><dd><p>PSD to weight the overlap, will be linearly interpolated to the right frequencies.
-psd[0] = frequencies
-psd[1] = psd samples</p>
+<dt><strong>psd</strong><span class="classifier">array-like, optional</span></dt><dd><p>One-sided noise PSD with frequencies in the first row and powers
+in the second. It is interpolated onto FFT bins within its bounds.</p>
+</dd>
+<dt><strong>window</strong><span class="classifier">str, tuple, ndarray or None, optional</span></dt><dd><p>Window applied to both signals. With None, use the unwindowed signals.</p>
 </dd>
 </dl>
 </dd>
 </dl>
+<p class="rubric">Notes</p>
+<p>After windowing, the zero-frequency bin and the Nyquist bin for even
+lengths are excluded. Both PSD endpoints are eligible when they coincide
+with an included bin. The frequency spacing is computed before cropping.
+With the same PSD and window, the inner product of a signal with itself
+equals its squared SNR.</p>
 <p class="rubric">References</p>
 <p>[1]: Eq. 12, DOI: 10.48550/arxiv.2210.06194</p>
 </dd></dl>
@@ -431,34 +438,33 @@ psd[1] = psd samples</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.estimators.match">
 <span class="sig-prename descclassname"><span class="pre">clawdia.estimators.</span></span><span class="sig-name descname"><span class="pre">match</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">psd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('tukey',</span> <span class="pre">0.5)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_lag</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/estimators.html#match"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.estimators.match" title="Link to this definition">#</a></dt>
-<dd><p>Time/phase–maximised match between two (whitened) signals.</p>
-<p>This computes the PSD-weighted, normalised inner product maximised over
-a cyclic time shift (lag) and over phase (by taking the absolute value).</p>
-<p>TODO: The values don’t seem to match exactly PyCBC’s <cite>match</cite> function. Check.</p>
+<dd><p>Compute the cyclic time- and phase-maximised match of two real signals.</p>
+<p>The magnitude of the complex positive-frequency correlation maximises
+over a global phase rotation at each integer-sample lag. Frequencies
+are selected as in the weighted inner product.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>x, y</strong><span class="classifier">ndarray</span></dt><dd><p>Signals to compare (same length).</p>
+<dt><strong>x, y</strong><span class="classifier">array-like</span></dt><dd><p>Real one-dimensional signals of the same length.</p>
 </dd>
-<dt><strong>at</strong><span class="classifier">float</span></dt><dd><p>Sample time step (seconds).</p>
+<dt><strong>at</strong><span class="classifier">float, optional</span></dt><dd><p>Sample time step in seconds.</p>
 </dd>
-<dt><strong>psd</strong><span class="classifier">2d-array, optional</span></dt><dd><p>If given, weights the frequency-domain inner product; linearly
-interpolated to FFT frequencies. psd[0]=freqs, psd[1]=PSD samples.
-If None, the signal is assumed to be whitened, and therefore <cite>at</cite> can
-be left <cite>at=1</cite> since it cancels out.</p>
+<dt><strong>psd</strong><span class="classifier">array-like, optional</span></dt><dd><p>One-sided noise PSD with frequencies in the first row and powers
+in the second. With None, use flat frequency weights.</p>
 </dd>
-<dt><strong>window</strong><span class="classifier">str | tuple, optional</span></dt><dd><p>Any scipy.signal window spec; applied equally to x and y.</p>
+<dt><strong>window</strong><span class="classifier">str, tuple, float or None, optional</span></dt><dd><p>SciPy window specification applied before the FFT. With None, use
+the unwindowed signals.</p>
 </dd>
-<dt><strong>return_lag</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, also return (lag_samples, lag_seconds) at which the maximum
-match is attained (cyclic correlation notion).</p>
+<dt><strong>return_lag</strong><span class="classifier">bool, optional</span></dt><dd><p>Also return the signed lag as (samples, seconds). A positive lag
+means delaying y.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt><strong>m</strong><span class="classifier">float</span></dt><dd><p>Match in [0, 1].</p>
-</dd>
-<dt><strong>(k, tau)</strong><span class="classifier">tuple[int, float], optional</span></dt><dd><p>Index lag and time lag in seconds (only if return_lag=True).</p>
+<dt>float or tuple</dt><dd><p>The match in [0, 1], optionally with the lag. The match and lag
+are zero when the analysed band is empty or either signal has
+no power in that band.</p>
 </dd>
 </dl>
 </dd>
@@ -522,7 +528,10 @@ psd[1] = psd samples</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.estimators.snr">
 <span class="sig-prename descclassname"><span class="pre">clawdia.estimators.</span></span><span class="sig-name descname"><span class="pre">snr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">strain</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">psd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('tukey',</span> <span class="pre">0.5)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/estimators.html#snr"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.estimators.snr" title="Link to this definition">#</a></dt>
-<dd><p>Signal to Noise Ratio.</p>
+<dd><p>Compute optimal SNR with the weighted inner product’s frequency bins.</p>
+<p>The standalone FFT calculation uses the same PSD bounds, excluding DC
+and the Nyquist bin for even lengths. With the same PSD and window,
+its square equals the weighted inner product of the strain with itself.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -669,7 +678,7 @@ IEEE Transactions on Image Processing, 13(4), 600-612.</p>
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

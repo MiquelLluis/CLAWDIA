@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>clawdia.lib &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia.lib &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="../../_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="../../_static/documentation_options.js?v=215e94d7"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/clawdia/lib';</script>
@@ -46,7 +46,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -97,9 +97,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="../../index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="../../_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -500,7 +500,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">extract_patches</span><span class="p">(</span>
     <span class="n">signals</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">patch_size</span><span class="p">,</span> <span class="n">n_patches</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">step</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">limits</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">patch_min</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">l2_normed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="n">return_norm_coefs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_allzeros</span><span class="o">=</span><span class="kc">True</span>
+    <span class="n">return_norm_coefs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_allzeros</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_padding</span><span class="o">=</span><span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">NDArray</span><span class="p">,</span> <span class="n">NDArray</span><span class="p">]</span> <span class="o">|</span> <span class="n">NDArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Extract patches from &#39;signals&#39;.</span>
 
@@ -550,8 +550,14 @@
 <span class="sd">        False by default.</span>
 
 <span class="sd">    allow_allzeros: bool, optional</span>
-<span class="sd">        When extracting random patches, if False and `l2_normed == True`,</span>
-<span class="sd">        generate another random window position until the l2 norm is != 0.</span>
+<span class="sd">        If False, exclude all-zero patches. Random sampling uses only signals</span>
+<span class="sd">        that have an eligible nonzero window and raises ValueError if there</span>
+<span class="sd">        are no such windows.</span>
+
+<span class="sd">    allow_padding: bool, optional</span>
+<span class="sd">        If True, pad the signal on the right so its last sample is covered.</span>
+<span class="sd">        This requires a positive step no larger than the patch size.</span>
+<span class="sd">        By default, only full patches of the original signal are extracted.</span>
 <span class="sd">    </span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">signals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
@@ -582,14 +588,27 @@
 
     <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">PCG64</span><span class="p">(</span><span class="n">random_state</span><span class="p">))</span>
     <span class="n">n_signals</span><span class="p">,</span> <span class="n">l_signals</span> <span class="o">=</span> <span class="n">signals</span><span class="o">.</span><span class="n">shape</span>
-    <span class="n">max_pps</span> <span class="o">=</span> <span class="p">(</span><span class="n">l_signals</span> <span class="o">-</span> <span class="n">patch_size</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span> <span class="o">+</span> <span class="mi">1</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">max_pps</span><span class="o">.</span><span class="n">is_integer</span><span class="p">()</span> <span class="ow">and</span> <span class="n">limits</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_signals</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">allow_padding</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">step</span> <span class="o">&lt;=</span> <span class="n">patch_size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;step&#39; must be positive and no larger than &#39;patch_size&#39;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">l_signals</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;signals&#39; must contain at least one sample&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">l_signals</span> <span class="o">&lt;</span> <span class="n">patch_size</span><span class="p">:</span>
+            <span class="n">padding</span> <span class="o">=</span> <span class="n">patch_size</span> <span class="o">-</span> <span class="n">l_signals</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">padding</span> <span class="o">=</span> <span class="p">(</span><span class="n">patch_size</span> <span class="o">-</span> <span class="n">l_signals</span><span class="p">)</span> <span class="o">%</span> <span class="n">step</span>
+        <span class="k">if</span> <span class="n">padding</span><span class="p">:</span>
+            <span class="n">signals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">signals</span><span class="p">,</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">padding</span><span class="p">)))</span>
+            <span class="n">l_signals</span> <span class="o">=</span> <span class="n">signals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="n">trailing</span> <span class="o">=</span> <span class="p">(</span><span class="n">l_signals</span> <span class="o">-</span> <span class="n">patch_size</span><span class="p">)</span> <span class="o">%</span> <span class="n">step</span>
+    <span class="k">if</span> <span class="n">trailing</span> <span class="ow">and</span> <span class="n">l_signals</span> <span class="o">&gt;=</span> <span class="n">patch_size</span> <span class="ow">and</span> <span class="n">limits</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_signals</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
             <span class="s2">&quot;&#39;signals&#39; cannot be fully divided into patches, the last&quot;</span>
-            <span class="sa">f</span><span class="s2">&quot; </span><span class="si">{</span><span class="p">(</span><span class="n">max_pps</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="n">step</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">step</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> bins of each signal will be left out&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot; </span><span class="si">{</span><span class="n">trailing</span><span class="si">}</span><span class="s2"> bins of each signal will be left out&quot;</span><span class="p">,</span>
             <span class="ne">RuntimeWarning</span>
         <span class="p">)</span>
-    <span class="n">max_pps</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_pps</span><span class="p">)</span>
+    <span class="n">max_pps</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="p">(</span><span class="n">l_signals</span> <span class="o">-</span> <span class="n">patch_size</span><span class="p">)</span> <span class="o">//</span> <span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
 
 
     
@@ -604,15 +623,12 @@
         <span class="n">window_limits</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">max_patches</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">p0</span><span class="p">,</span> <span class="n">p1</span> <span class="ow">in</span> <span class="n">limits</span><span class="p">:</span>
-            <span class="n">p0</span> <span class="o">+=</span> <span class="n">patch_min</span> <span class="o">-</span> <span class="n">patch_size</span>
-            <span class="n">p1</span> <span class="o">-=</span> <span class="n">patch_min</span>
-            <span class="k">if</span> <span class="n">p0</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">p0</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">if</span> <span class="n">p1</span> <span class="o">+</span> <span class="n">patch_size</span> <span class="o">&gt;=</span> <span class="n">l_signals</span><span class="p">:</span>
-                <span class="n">p1</span> <span class="o">=</span> <span class="n">l_signals</span> <span class="o">-</span> <span class="n">patch_size</span>
+            <span class="n">p0</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">p0</span> <span class="o">+</span> <span class="n">patch_min</span> <span class="o">-</span> <span class="n">patch_size</span><span class="p">)</span>
+            <span class="c1"># Include the last eligible start in the half-open range.</span>
+            <span class="n">p1</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">p1</span> <span class="o">-</span> <span class="n">patch_min</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">l_signals</span> <span class="o">-</span> <span class="n">patch_size</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             
             <span class="n">window_limits</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">p0</span><span class="p">,</span> <span class="n">p1</span><span class="p">))</span>
-            <span class="n">max_patches</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">((</span><span class="n">p1</span><span class="o">-</span><span class="n">p0</span><span class="p">)</span><span class="o">/</span><span class="n">step</span><span class="p">))</span>
+            <span class="n">max_patches</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">p0</span><span class="p">,</span> <span class="n">p1</span><span class="p">,</span> <span class="n">step</span><span class="p">))</span>
 
     <span class="k">if</span> <span class="n">n_patches</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">n_patches</span> <span class="o">=</span> <span class="n">max_patches</span>
@@ -655,9 +671,20 @@
             <span class="n">n_patches</span> <span class="o">=</span> <span class="n">patches</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     
     <span class="c1"># Extract a limited number of patches randomly selected.</span>
-    <span class="k">else</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">n_patches</span><span class="p">:</span>
+        <span class="n">eligible</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_signals</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_allzeros</span><span class="p">:</span>
+            <span class="n">eligible</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">window_limits</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="n">stop</span> <span class="ow">and</span> <span class="n">signals</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span><span class="n">stop</span> <span class="o">+</span> <span class="n">patch_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">eligible</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;no non-zero patches could be extracted with the given &quot;</span>
+                    <span class="s2">&quot;signals, limits and parameters (all patches are all-zero)&quot;</span>
+                <span class="p">)</span>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_patches</span><span class="p">):</span>
-            <span class="n">i</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_signals</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">eligible</span><span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">eligible</span><span class="p">))]</span>
             <span class="n">j</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="o">*</span><span class="n">window_limits</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
             <span class="n">signal_aux</span> <span class="o">=</span> <span class="n">signals</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">:</span><span class="n">j</span><span class="o">+</span><span class="n">patch_size</span><span class="p">]</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_allzeros</span><span class="p">:</span>
@@ -743,7 +770,7 @@
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>clawdia.dictionaries &#8212; CLAWDIA 0.5.0 documentation</title>
+    <title>clawdia.dictionaries &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
 
-    <script src="_static/documentation_options.js?v=1dd76d02"></script>
+    <script src="_static/documentation_options.js?v=215e94d7"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -50,7 +50,7 @@
     <link rel="prev" title="API Documentation" href="modules.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.0" />
+  <meta name="docsearch:version" content="0.5.1.dev0" />
   </head>
   
   
@@ -101,9 +101,9 @@
     
       <div class="navbar-item"><div class="navbar-logo">
     <a href="index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
-        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" />
+        <img src="_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.0</span>
+        <span class="navbar-project-version">v0.5.1.dev0</span>
     </a>
 </div></div>
     
@@ -341,6 +341,9 @@ ease of use.</p>
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">clawdia.dictionaries.</span></span><span class="sig-name descname"><span class="pre">DictionaryLRSDL</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lambd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.01</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lambd2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.01</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eta</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k0</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">updateX_iters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">updateD_iters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/_dictionary_lrsdl.html#DictionaryLRSDL"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionaryLRSDL" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">LRSDL</span></code></p>
 <p>Interface for the Low-Rank Shared Dictionary Learning class.</p>
+<p>The fitted arrays <code class="docutils literal notranslate"><span class="pre">D</span></code> and <code class="docutils literal notranslate"><span class="pre">D0</span></code> retain Dictol’s column-atom layout
+with shape <code class="docutils literal notranslate"><span class="pre">(atom_length,</span> <span class="pre">number_of_atoms)</span></code>. This specifies the axes
+independently of the arrays’ memory order.</p>
 <p class="rubric">Notes</p>
 <p>The authors of Dictol didn’t provide a seed parameter for the random
 initialization of the dictionary. If reproducibility is important, one must
@@ -498,22 +501,19 @@ low-rank properties of the dictionaries.</p></li>
 for several configuration options:</p>
 <ul class="simple">
 <li><p>Split the input data <cite>X</cite> into sliding windows of length <cite>l_atoms</cite>.</p></li>
-<li><p>Use the entire input as a single window.</p></li>
-<li><p>Discard training windows whose L2-norm is below a specified
-threshold.</p></li>
+<li><p>Use non-overlapping windows when no step is specified.</p></li>
+<li><p>Discard training windows whose L2 norm is at or below a specified
+relative threshold.</p></li>
 </ul>
-<p>The splitting behavior depends on the <cite>step</cite> parameter. If <cite>step</cite> is
-<cite>None</cite>, the entire input is treated as a single window. Otherwise,
-overlapping patches of size <cite>l_atoms</cite> are created with the specified
-step size.</p>
+<p>The step determines the spacing of windows of length <cite>l_atoms</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>X</strong><span class="classifier">ndarray of shape (n_samples, n_features)</span></dt><dd><p>Training samples. The number of features must be equal to or
 greater than the dictionary’s atom size.</p>
 </dd>
-<dt><strong>y_true</strong><span class="classifier">ndarray of shape (n_samples,)</span></dt><dd><p>Labels corresponding to the samples in <cite>X</cite>. The length of <cite>y_true</cite>
-must equal the number of samples in <cite>X</cite>.</p>
+<dt><strong>y_true</strong><span class="classifier">ndarray of shape (n_samples,)</span></dt><dd><p>One label per sample in <cite>X</cite>. The class labels must be consecutive
+integers starting from 1.</p>
 </dd>
 <dt><strong>l_atoms</strong><span class="classifier">int</span></dt><dd><p>Length of the dictionary’s atoms.</p>
 </dd>
@@ -521,11 +521,11 @@ must equal the number of samples in <cite>X</cite>.</p>
 </dd>
 <dt><strong>step</strong><span class="classifier">int, optional</span></dt><dd><p>The step size for splitting input samples into patches of length
 <cite>l_atoms</cite>. If not specified, it is set the same (<cite>step = l_atoms</cite>)
-so that all information abailable is extracted from <cite>X</cite> without any
-repetition (overlap).</p>
+so windows are extracted without overlap.</p>
 </dd>
 <dt><strong>threshold</strong><span class="classifier">float, optional</span></dt><dd><p>L2-norm threshold (relative to the maximum L2-norm in each strain).
-Training windows with L2-norm below this value will be discarded.
+Training windows with L2 norm at or below the resulting cutoff
+are discarded.
 Default is 0 (only null arrays are discarded).</p>
 </dd>
 <dt><strong>random_seed</strong><span class="classifier">int, optional</span></dt><dd><p>Random seed for reproducibility. Default is <cite>None</cite>.</p>
@@ -566,9 +566,8 @@ window in the dictionary.</p>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>X</strong><span class="classifier">2d-array, shape=(n_signals, n_samples)</span></dt><dd><p>Input signals, with equal or more samples than the atoms’.</p>
 </dd>
-<dt><strong>threshold</strong><span class="classifier">float, optional</span></dt><dd><p>Loss threshold ABOVE which signals will be marked as “unknown” class,
-which corresponds to the label value -1.
-Zero by default, all signals will be classified.</p>
+<dt><strong>threshold</strong><span class="classifier">float, optional</span></dt><dd><p>Signals with a loss at or above this threshold receive the
+“unknown” label -1. Zero disables rejection.</p>
 </dd>
 <dt><strong>offset</strong><span class="classifier">int, optional</span></dt><dd><p>Index i0 at which to crop the input signals X.
 The i1 will be <cite>offset + l_atoms</cite>. By default 0.</p>
@@ -622,6 +621,9 @@ minibatch processing for large datasets. Additionally, the class includes
 various utilities for signal preprocessing, composite models of denoising
 (such as iterative reconstruction), and the ability to easily save and
 load the dictionary’s state.</p>
+<p>CLAWDIA stores atoms as rows in C-contiguous arrays of shape
+<code class="docutils literal notranslate"><span class="pre">(d_size,</span> <span class="pre">a_length)</span></code>. The wrapper transposes these arrays when calling
+SPAMS, which expects atoms as columns in Fortran-contiguous arrays.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r73782e8fdc2e-1" role="doc-biblioentry">
@@ -670,7 +672,7 @@ Last accessed in October 2018.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#clawdia.dictionaries.DictionarySpams.copy" title="clawdia.dictionaries.DictionarySpams.copy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">copy</span></code></a>()</p></td>
-<td><p>Return a copy of the dictionary.</p></td>
+<td><p>Return an independent copy of the dictionary and its training state.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#clawdia.dictionaries.DictionarySpams.reconstruct" title="clawdia.dictionaries.DictionarySpams.reconstruct"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconstruct</span></code></a>(signal, sc_lambda[, step, ...])</p></td>
 <td><p>Reconstruct a signal as a sparse combination of dictionary atoms.</p></td>
@@ -691,7 +693,7 @@ Last accessed in October 2018.</p>
 <td><p>TODO</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#clawdia.dictionaries.DictionarySpams.reset" title="clawdia.dictionaries.DictionarySpams.reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset</span></code></a>()</p></td>
-<td><p>Reset the dictionary to its initial (untrained) state.</p></td>
+<td><p>Restore the initial atoms and discard the SPAMS training state.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#clawdia.dictionaries.DictionarySpams.save" title="clawdia.dictionaries.DictionarySpams.save"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save</span></code></a>(file)</p></td>
 <td><p>Save the current state of the DictionarySpams object to a file.</p></td>
@@ -782,17 +784,7 @@ documentation.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="clawdia.dictionaries.DictionarySpams.copy">
 <span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/_dictionary_spams.html#DictionarySpams.copy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionarySpams.copy" title="Link to this definition">#</a></dt>
-<dd><p>Return a copy of the dictionary.</p>
-<p>Returns a new instance of the same dictionary with the same values
-and state.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><dl class="simple">
-<dt><strong>dico_copy</strong><span class="classifier">DictionarySpams</span></dt><dd><p>A copy of the current dictionary.</p>
-</dd>
-</dl>
-</dd>
-</dl>
+<dd><p>Return an independent copy of the dictionary and its training state.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -807,7 +799,9 @@ and state.</p>
 <dt><strong>sc_lambda</strong><span class="classifier">float</span></dt><dd><p>Regularization parameter of the sparse coding transformation.</p>
 </dd>
 <dt><strong>step</strong><span class="classifier">int, 1 by default</span></dt><dd><p>Sample interval between each patch extracted from signal.
-Determines the number of patches to be extracted. 1 by default.</p>
+Must be no larger than the atom length. Zero padding is used when
+needed to cover the last sample, and the result is trimmed to the
+input length.</p>
 </dd>
 <dt><strong>normed</strong><span class="classifier">boolean, True by default</span></dt><dd><p>Normalize the result to the maximum absolute value.</p>
 </dd>
@@ -954,7 +948,7 @@ optimized reconstruction and the reference.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="clawdia.dictionaries.DictionarySpams.reconstruct_margin_constrained">
-<span class="sig-name descname"><span class="pre">reconstruct_margin_constrained</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">signal</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">margin</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lambda_lims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full_output</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs_bisect</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs_lasso</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.3)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.3)"><span class="pre">dtype</span></a><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/clawdia/_dictionary_spams.html#DictionarySpams.reconstruct_margin_constrained"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionarySpams.reconstruct_margin_constrained" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">reconstruct_margin_constrained</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">signal</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">margin</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lambda_lims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full_output</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs_bisect</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kwargs_lasso</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ndarray</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dtype</span><span class="p"><span class="pre">[</span></span><span class="pre">_ScalarType_co</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/clawdia/_dictionary_spams.html#DictionarySpams.reconstruct_margin_constrained"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionarySpams.reconstruct_margin_constrained" title="Link to this definition">#</a></dt>
 <dd><p>TODO</p>
 </dd></dl>
 
@@ -969,17 +963,15 @@ dictionary atoms. Minibatch version.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="clawdia.dictionaries.DictionarySpams.reset">
 <span class="sig-name descname"><span class="pre">reset</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/_dictionary_spams.html#DictionarySpams.reset"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionarySpams.reset" title="Link to this definition">#</a></dt>
-<dd><p>Reset the dictionary to its initial (untrained) state.</p>
+<dd><p>Restore the initial atoms and discard the SPAMS training state.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="clawdia.dictionaries.DictionarySpams.save">
 <span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/_dictionary_spams.html#DictionarySpams.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.DictionarySpams.save" title="Link to this definition">#</a></dt>
 <dd><p>Save the current state of the DictionarySpams object to a file.</p>
-<p>This method saves all attributes of the object as a <cite>.npz</cite> file. 
-If the object has not been trained, certain attributes (<cite>lambda1</cite>, 
-<cite>n_train</cite>, and <cite>t_train</cite>) are removed to avoid potential issues when 
-reloading the state.</p>
+<p>This method saves the model state as a <cite>.npz</cite> file, including the
+training defaults of an untrained dictionary.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1042,7 +1034,8 @@ Providing different patches is discouraged and untested.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.dictionaries.load">
 <span class="sig-prename descclassname"><span class="pre">clawdia.dictionaries.</span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/clawdia/dictionaries.html#load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#clawdia.dictionaries.load" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Load a trusted dictionary archive and restore its model state.</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="clawdia.dictionaries.save">
@@ -1152,7 +1145,7 @@ Providing different patches is discouraged and untested.</p>
 
   <p class="copyright">
     
-      © Copyright 2025, Miquel Lluís Llorens Monteagudo.
+      © Copyright 2026, Miquel Lluís Llorens Monteagudo.
       <br/>
     
   </p>
