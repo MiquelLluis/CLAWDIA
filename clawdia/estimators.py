@@ -262,111 +262,72 @@ def doverlap(x, y, *, at, psd=None, window=('tukey', 0.5)):
 
 
 def match(x, y, *, at=1, psd=None, window=('tukey', 0.5), return_lag=False):
-    """Time/phase–maximised match between two (whitened) signals.
+    """Compute the cyclic time- and phase-maximised match of two real signals.
 
-    This computes the PSD-weighted, normalised inner product maximised over
-    a cyclic time shift (lag) and over phase (by taking the absolute value).
-
-    TODO: The values don't seem to match exactly PyCBC's `match` function. Check.
+    The magnitude of the complex positive-frequency correlation maximises
+    over a global phase rotation at each integer-sample lag. Frequencies
+    are selected as in the weighted inner product.
 
     Parameters
     ----------
-    x, y : ndarray
-        Signals to compare (same length).
-    at : float
-        Sample time step (seconds).
-    psd : 2d-array, optional
-        If given, weights the frequency-domain inner product; linearly
-        interpolated to FFT frequencies. psd[0]=freqs, psd[1]=PSD samples.
-        If None, the signal is assumed to be whitened, and therefore `at` can
-        be left `at=1` since it cancels out.
-    window : str | tuple, optional
-        Any scipy.signal window spec; applied equally to x and y.
+    x, y : array-like
+        Real one-dimensional signals of the same length.
+    at : float, optional
+        Sample time step in seconds.
+    psd : array-like, optional
+        One-sided noise PSD with frequencies in the first row and powers
+        in the second. With None, use flat frequency weights.
+    window : str, tuple, float or None, optional
+        SciPy window specification applied before the FFT. With None, use
+        the unwindowed signals.
     return_lag : bool, optional
-        If True, also return (lag_samples, lag_seconds) at which the maximum
-        match is attained (cyclic correlation notion).
+        Also return the signed lag as (samples, seconds). A positive lag
+        means delaying y.
 
     Returns
     -------
-    m : float
-        Match in [0, 1].
-    (k, tau) : tuple[int, float], optional
-        Index lag and time lag in seconds (only if return_lag=True).
+    float or tuple
+        The match in [0, 1], optionally with the lag. The match and lag
+        are zero when the analysed band is empty or either signal has
+        no power in that band.
     """
-    x = np.asarray(x)
-    y = np.asarray(y)
-
-    n = len(x)
-    if n != len(y):
+    x, y = np.asarray(x), np.asarray(y)
+    if x.ndim != 1 or y.ndim != 1 or x.size == 0:
+        raise ValueError("'x' and 'y' must be nonempty one-dimensional signals")
+    if x.size != y.size:
         raise ValueError("both 'x' and 'y' must be of the same length")
     if not np.isrealobj(x) or not np.isrealobj(y):
         raise ValueError("inputs must be real-valued")
+    if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
+        raise ValueError("inputs must contain only finite values")
 
-    # Window and FFT
-    w = sp.signal.windows.get_window(window, n)
-    Xf = np.fft.rfft(x * w)
-    Yf = np.fft.rfft(y * w)
-    ff = np.fft.rfftfreq(n, d=at)
-
-    # Optional band-limit from PSD
-    if psd is not None:
-        f_min, f_max = psd[0][[0, -1]]
-        i_min = np.searchsorted(ff, f_min, side='left')
-        i_max = np.searchsorted(ff, f_max, side='right')
-    else:
-        i_min, i_max = 0, Xf.size
-    if i_max - i_min <= 0:
+    n = x.size
+    band, weights = _positive_frequency_weights(n, at, psd)
+    if band.stop <= band.start:
         return (0.0, (0, 0.0)) if return_lag else 0.0
 
-    df = ff[1] - ff[0] if ff.size > 1 else 1.0 / (n * at)
-
-    # Weighting (flat for whitened data)
-    if psd is None:
-        W_band = 1.0
-    else:
-        psd_interp = sp.interpolate.interp1d(*psd, bounds_error=True)(ff[i_min:i_max])
-        W_band = 1.0 / psd_interp
-
-    Xb = Xf[i_min:i_max]
-    Yb = Yf[i_min:i_max]
-
-    # Norms <x|x>, <y|y> (on the band)
-    nx = 4.0 * df * np.sum((Xb * Xb.conj() * W_band).real)
-    ny = 4.0 * df * np.sum((Yb * Yb.conj() * W_band).real)
-    denom = np.sqrt(nx * ny)
-    if not np.isfinite(denom) or denom == 0.0:
+    if window is not None:
+        w = sp.signal.windows.get_window(window, n)
+        x, y = x * w, y * w
+    sqrt_weights = np.sqrt(weights)
+    X = np.fft.rfft(x)[band] * sqrt_weights
+    Y = np.fft.rfft(y)[band] * sqrt_weights
+    norm_x, norm_y = np.linalg.norm(X), np.linalg.norm(Y)
+    if norm_x == 0 or norm_y == 0:
         return (0.0, (0, 0.0)) if return_lag else 0.0
+    if not np.isfinite(norm_x) or not np.isfinite(norm_y):
+        raise ValueError("non-finite PSD-weighted signal norm")
 
-    # Cross-spectrum on the band
-    Xcross_band = (Xb * Yb.conj()) * W_band
-
-    # ---- Correct one-sided scaling for irfft ----
-    Z = np.zeros(n // 2 + 1, dtype=np.complex128)
-    Z[i_min:i_max] = (4.0 * df / denom) * Xcross_band
-
-    # Halve all interior bins; keep DC (0) and Nyquist (if present) unhalved
-    weights = np.full_like(Z, 0.5, dtype=np.float64)
-    weights[0] = 1.0
-    if n % 2 == 0:
-        weights[-1] = 1.0
-    Z *= weights
-    # ---------------------------------------------
-
-    # Correlation vs cyclic lag (irfft has 1/n)
-    cc = np.fft.irfft(Z, n=n) * n
-
-    k = int(np.argmax(np.abs(cc)))
-    m = float(np.abs(cc[k]))
-    # tiny numerical guard
-    if 1.0 < m < 1.0 + 1e-10:
-        m = 1.0
-
+    # Leave negative frequencies unset to retain both quadratures.
+    cross_spectrum = np.zeros(n, dtype=complex)
+    cross_spectrum[band] = (X / norm_x) * (Y.conj() / norm_y)
+    correlation = np.abs(np.fft.ifft(cross_spectrum)) * n
+    k = int(np.argmax(correlation))
+    value = min(float(correlation[k]), 1.0)
     if return_lag:
-        # map to signed lag
-        k_signed = k if k <= n // 2 else k - n
-        tau = k_signed * at
-        return m, (k_signed, tau)
-    return m
+        lag = k if k <= n // 2 else k - n
+        return value, (lag, lag * at)
+    return value
 
 
 def imatch(x, y, *, at=1, psd=None, window=('tukey', 0.5), return_lag=False):
