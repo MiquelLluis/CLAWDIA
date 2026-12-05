@@ -58,8 +58,14 @@ class TestExtractPatches:
         signals, limits = signal_with_limits
         patch_size = 3
         patches = lib.extract_patches(signals, patch_size=patch_size, limits=limits)
-        expected = [[0, 1, 2], [1, 2, 3], [2, 3, 4]]
+        expected = [[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]]
         assert np.array_equal(patches, expected)
+
+    def test_patch_can_end_at_right_boundary(self, basic_1d_signal):
+        patches = lib.extract_patches(
+            basic_1d_signal, patch_size=3, limits=np.array([[3, 6]]), patch_min=3
+        )
+        np.testing.assert_array_equal(patches, [[3, 4, 5]])
 
     def test_extract_patches_inexact_fit_no_padding(self):
         """
@@ -224,7 +230,7 @@ class TestExtractPatches:
         limits = np.array([[2, 6]])  # Valid indices 2-5 (values 2,3,4,5)
         patches = lib.extract_patches(signals, patch_size=4, limits=limits, patch_min=3)
         # Valid patches must have ≥3 elements within 2-5:
-        expected = np.array([[1, 2, 3, 4], [2, 3, 4, 5]])
+        expected = np.array([[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
         np.testing.assert_array_equal(patches, expected)
 
     def test_l2_normalization_without_coefs(self, basic_1d_signal):
