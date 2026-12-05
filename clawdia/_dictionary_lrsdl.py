@@ -396,9 +396,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             Input signals, with equal or more samples than the atoms'.
 
         threshold : float, optional
-            Loss threshold ABOVE which signals will be marked as "unknown" class,
-            which corresponds to the label value -1.
-            Zero by default, all signals will be classified.
+            Signals with a loss at or above this threshold receive the
+            "unknown" label -1. Zero disables rejection.
 
         offset : int, optional
             Index i0 at which to crop the input signals X.
@@ -418,12 +417,27 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             Only returned if with_losses=True.
 
         """
-        # Cut signals to dico's length and discard the rest:
-        i0 = offset
+        X = np.asarray(X)
+        if X.ndim != 2:
+            raise ValueError("'X' must be a 2d-array")
+        if getattr(self, 'D', None) is None:
+            raise RuntimeError("the dictionary must be fitted before prediction")
+        if isinstance(offset, (bool, np.bool_)) or not isinstance(
+            offset, (int, np.integer)
+        ) or offset < 0:
+            raise ValueError("'offset' must be a non-negative integer")
+
+        # Normalize a private copy of the requested window.
+        i0 = int(offset)
         i1 = i0 + self.D.shape[0]
-        X_cut = X[:,i0:i1]
-        with np.errstate(divide='ignore', invalid='ignore'):
-            X_cut /= np.linalg.norm(X_cut, axis=1, keepdims=True)
+        if i1 > X.shape[1]:
+            raise ValueError("'X' does not contain enough samples for the requested offset")
+        dtype = X.dtype if np.issubdtype(X.dtype, np.inexact) else float
+        X_cut = np.array(X[:, i0:i1], dtype=dtype, copy=True)
+        norms = np.linalg.norm(X_cut, axis=1, keepdims=True)
+        if np.any(~np.isfinite(norms) | (norms == 0)):
+            raise ValueError("prediction samples must have finite, non-zero L2 norms")
+        X_cut /= norms
 
         # E: losses of all strains, shape: (class, strain)
         y_pred, E = self._predict(X_cut.T, loss_mat=True)

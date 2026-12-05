@@ -182,3 +182,40 @@ def test_post_training_attributes(trained_model):
     assert trained_model.D.shape[1] == trained_model.k * n_classes
     assert trained_model.D0.shape[1] == trained_model.k0
     assert hasattr(trained_model, 'X') and trained_model.X is not None
+
+
+@pytest.mark.parametrize("dtype", [float, np.int64])
+def test_predict_normalizes_without_modifying_input(default_model, monkeypatch, dtype):
+    default_model.D = np.ones((2, 1))
+
+    def fake_predict(samples, *, loss_mat):
+        np.testing.assert_allclose(samples, [[0.6], [0.8]])
+        assert loss_mat
+        return np.array([1]), np.array([[0.5]])
+
+    monkeypatch.setattr(default_model, "_predict", fake_predict)
+    samples = np.array([[99, 3, 4, 99]], dtype=dtype)
+    samples.flags.writeable = False
+    labels, losses = default_model.predict(
+        samples, offset=1, threshold=0.5, with_losses=True
+    )
+    np.testing.assert_array_equal(samples, [[99, 3, 4, 99]])
+    np.testing.assert_array_equal(labels, [-1])
+    np.testing.assert_array_equal(losses, [0.5])
+
+
+def test_predict_requires_a_fitted_model(default_model):
+    with pytest.raises(RuntimeError, match="must be fitted"):
+        default_model.predict(np.ones((1, 2)))
+
+
+@pytest.mark.parametrize(("samples", "offset", "message"), [
+    ([[1.0, 0.0]], -1, "non-negative integer"),
+    ([[1.0, 0.0]], 1, "enough samples"),
+    ([[0.0, 0.0]], 0, "non-zero L2 norms"),
+    ([[np.nan, 1.0]], 0, "finite, non-zero L2 norms"),
+])
+def test_predict_rejects_invalid_windows(samples, offset, message, default_model):
+    default_model.D = np.ones((2, 1))
+    with pytest.raises(ValueError, match=message):
+        default_model.predict(np.asarray(samples), offset=offset)
