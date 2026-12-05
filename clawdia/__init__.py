@@ -45,15 +45,14 @@ CLAWDIA was developed as part of the PhD thesis:
 Users of clawdia are kindly requested to cite the corresponding framework paper
 when using the software in academic work:
 
-    M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2025,
-    "CLAWDIA: A dictionary learning framework for gravitational-wave data
+    M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2026,
+    "CLAWDIA: a dictionary learning framework for gravitational-wave data
     analysis",
-    arXiv:2511.16750 [astro-ph.IM], https://arxiv.org/abs/2511.16750,
-    submitted to Machine Learning: Science and Technology (IOP Publishing).
+    Machine Learning: Science and Technology 7(4), 045014.
+    Open access at https://doi.org/10.1088/2632-2153/ae7e3a
 
-The arXiv version should be taken as the primary reference for clawdia, and
-provides further details together with illustrative applications to real and
-simulated GW data.
+The published article is the primary reference for clawdia and provides further
+details and examples using real and simulated GW data.
 """
 
 from . import dictionaries
