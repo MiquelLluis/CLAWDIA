@@ -7,3 +7,25 @@ from clawdia import estimators
 def test_mse_averages_squared_errors_once():
     measured = np.array([1.0, 2.0, 2.0])
     assert estimators.mse(measured, np.zeros(3)) == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize("frequency_bounds", [[0.0, 8.0], [2.8, 3.2], [3.0, 3.5]])
+def test_inner_product_and_snr_have_the_same_physical_normalization(frequency_bounds):
+    samples = np.arange(32)
+    tone = np.cos(2 * np.pi * 6 * samples / samples.size)
+    strain = tone + 3 + (-1.0) ** samples
+    psd = np.array([frequency_bounds, [2.0, 2.0]])
+    kwargs = dict(at=1 / 16, psd=psd, window=None)
+
+    # The only retained tone has unit continuous FFT amplitude and df=0.5 Hz.
+    expected = 4 * 0.5 / 2
+    inner_product = estimators.inner_product_weighted(strain, strain, **kwargs)
+    assert inner_product == pytest.approx(expected)
+    assert estimators.snr(strain, **kwargs) ** 2 == pytest.approx(expected)
+
+
+def test_inner_product_and_snr_return_zero_when_the_psd_band_has_no_bins():
+    strain = np.arange(8.0)
+    kwargs = dict(at=1.0, psd=[[0.6, 0.8], [1.0, 1.0]], window=None)
+    assert estimators.inner_product_weighted(strain, strain, **kwargs) == 0.0
+    assert estimators.snr(strain, **kwargs) == 0.0

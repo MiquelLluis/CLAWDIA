@@ -115,62 +115,81 @@ def softmax(x, axis=None):
     return coefs / coefs.sum(axis=axis, keepdims=True)
 
 
+def _positive_frequency_weights(n_samples, at, psd):
+    """Return the usable rFFT bins and their inverse PSD weights."""
+    if not np.isfinite(at) or at <= 0:
+        raise ValueError("'at' must be a positive finite number")
+    start, stop = 1, (n_samples + 1) // 2
+    if psd is None:
+        return slice(start, stop), 1.0
+
+    psd = np.asarray(psd)
+    if psd.ndim != 2 or psd.shape[0] != 2 or psd.shape[1] < 2:
+        raise ValueError("'psd' must have shape (2, M), with M >= 2")
+    psd_freqs, psd_values = psd
+    if not np.all(np.isfinite(psd_freqs)) or np.any(np.diff(psd_freqs) <= 0):
+        raise ValueError("PSD frequencies must be finite and strictly increasing")
+
+    frequencies = np.fft.rfftfreq(n_samples, d=at)
+    start = max(start, np.searchsorted(frequencies, psd_freqs[0], side='left'))
+    stop = min(stop, np.searchsorted(frequencies, psd_freqs[-1], side='right'))
+    band = slice(start, stop)
+    power = np.interp(frequencies[band], psd_freqs, psd_values)
+    if np.any(~np.isfinite(power) | (power <= 0)):
+        raise ValueError("PSD must be finite and positive at the included FFT bins")
+    return band, 1 / power
+
+
 def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
     """Compute the weighted inner product (x|y) between two signals.
-    
+
     Parameters
     ----------
-    x, y: ndarray
-        Signals to compare.
+    x, y : ndarray
+        Real one-dimensional signals of the same length.
+    at : float
+        Sample time step in seconds.
+    psd : array-like, optional
+        One-sided noise PSD with frequencies in the first row and powers
+        in the second. It is interpolated onto FFT bins within its bounds.
+    window : str, tuple, ndarray or None, optional
+        Window applied to both signals. With None, use the unwindowed signals.
 
-    at: float
-        Sample time step.
-    
-    psd: 2d-array, optional
-        PSD to weight the overlap, will be linearly interpolated to the right frequencies.
-        psd[0] = frequencies
-        psd[1] = psd samples
-    
+    Notes
+    -----
+    After windowing, the zero-frequency bin and the Nyquist bin for even
+    lengths are excluded. Both PSD endpoints are eligible when they coincide
+    with an included bin. The frequency spacing is computed before cropping.
+    With the same PSD and window, the inner product of a signal with itself
+    equals its squared SNR.
+
     References
     ----------
     [1]: Eq. 12, DOI: 10.48550/arxiv.2210.06194
-    
-    """    
-    ns = len(x)
-    if ns != len(y):
+    """
+    x, y = np.asarray(x), np.asarray(y)
+    if x.ndim != 1 or y.ndim != 1 or x.size == 0:
+        raise ValueError("'x' and 'y' must be nonempty one-dimensional signals")
+    if x.size != y.size:
         raise ValueError("both 'x' and 'y' must be of the same length")
     if not np.isrealobj(x):
-        raise ValueError(f"'x' cannot be complex")
+        raise ValueError("'x' cannot be complex")
     if not np.isrealobj(y):
-        raise ValueError(f"'y' cannot be complex")
-    
-    w_array = sp.signal.windows.get_window(window, ns)
-    
-    # rFFT
-    hx = np.fft.rfft(x * w_array)
-    hy = np.fft.rfft(y * w_array)
-    ff = np.fft.rfftfreq(ns, d=at)
+        raise ValueError("'y' cannot be complex")
 
-    if psd is not None:
-        # Lowest and highest frequency cut-off taken from the given psd
-        f_min, f_max = psd[0][[0,-1]]
-        i_min = np.searchsorted(ff, f_min, side='left')
-        i_max = np.searchsorted(ff, f_max, side='right')
-        
-        hx = hx[i_min:i_max]
-        hy = hy[i_min:i_max]
-        ff = ff[i_min:i_max]
-    
-    af = ff[1]
-    
-    # Compute (x|y)
-    if psd is None:
-        inner = 4 * af * np.sum(hx * hy.conj()).real
-    else:
-        psd_interp = sp.interpolate.interp1d(*psd, bounds_error=True)(ff)
-        inner = 4 * af * np.sum((hx * hy.conj()) / psd_interp).real
-    
-    return inner
+    band, weights = _positive_frequency_weights(x.size, at, psd)
+    if band.stop <= band.start:
+        return 0.0
+
+    if window is None:
+        window = 1.0
+    elif isinstance(window, (str, tuple)) or np.isscalar(window):
+        window = sp.signal.windows.get_window(window, x.size)
+
+    hx = at * np.fft.rfft(x * window)[band]
+    hy = hx if x is y else at * np.fft.rfft(y * window)[band]
+    df = 1 / (x.size * at)
+    return float(4 * df * np.sum(hx * hy.conj() * weights).real)
 
 
 def overlap(x, y, *, at=1, psd=None, window=('tukey', 0.5)):
@@ -356,33 +375,29 @@ def imatch(x, y, *, at=1, psd=None, window=('tukey', 0.5), return_lag=False):
 
 
 def snr(strain, *, psd, at, window=('tukey',0.5)):
-    """Signal to Noise Ratio."""
-    # rFFT
+    """Compute optimal SNR with the weighted inner product's frequency bins.
+
+    The standalone FFT calculation uses the same PSD bounds, excluding DC
+    and the Nyquist bin for even lengths. With the same PSD and window,
+    its square equals the weighted inner product of the strain with itself.
+    """
     strain = np.asarray(strain)
-    ns = len(strain)
-    if isinstance(window, tuple):
-        window = sp.signal.windows.get_window(window, ns)
-    else:
-        window = np.asarray(window)
-    hh = np.fft.rfft(strain * window)
-    ff = np.fft.rfftfreq(ns, d=at)
-    af = ff[1]
+    if strain.ndim != 1 or strain.size == 0 or not np.isrealobj(strain):
+        raise ValueError("'strain' must be a nonempty one-dimensional real signal")
 
-    # Lowest and highest frequency cut-off taken from the given psd
-    f_min, f_max = psd[0][[0,-1]]
-    i_min = np.argmin(ff < f_min)
-    i_max = np.argmin(ff < f_max)
-    if i_max == 0:
-        i_max = len(hh)
-    hh = hh[i_min:i_max]
-    ff = ff[i_min:i_max]
+    band, weights = _positive_frequency_weights(strain.size, at, psd)
+    if band.stop <= band.start:
+        return 0.0
 
-    # SNR
-    psd_interp = sp.interpolate.interp1d(*psd, bounds_error=True)(ff)
-    sum_ = np.sum(np.abs(hh)**2 / psd_interp)
-    snr = np.sqrt(4 * at**2 * af * sum_)
+    if window is None:
+        window = 1.0
+    elif isinstance(window, (str, tuple)) or np.isscalar(window):
+        window = sp.signal.windows.get_window(window, strain.size)
 
-    return snr
+    spectrum = np.fft.rfft(strain * window)[band]
+    df = 1 / (strain.size * at)
+    weighted_power = np.sum(np.abs(spectrum)**2 * weights)
+    return np.sqrt(4 * at**2 * df * weighted_power)
 
 
 def find_merger(h: np.ndarray) -> int:
