@@ -178,7 +178,7 @@ def semibool_bisect(f, a, b, args=(), xtol=_xtol, rtol=_rtol, maxiter=100, verbo
 def extract_patches(
     signals, *, patch_size, n_patches=None, random_state=None,
     step=1, limits=None, patch_min=1, l2_normed=False,
-    return_norm_coefs=False, allow_allzeros=True
+    return_norm_coefs=False, allow_allzeros=True, allow_padding=False
 ) -> tuple[NDArray, NDArray] | NDArray:
     """Extract patches from 'signals'.
 
@@ -228,8 +228,14 @@ def extract_patches(
         False by default.
 
     allow_allzeros: bool, optional
-        When extracting random patches, if False and `l2_normed == True`,
-        generate another random window position until the l2 norm is != 0.
+        If False, exclude all-zero patches. Random sampling uses only signals
+        that have an eligible nonzero window and raises ValueError if there
+        are no such windows.
+
+    allow_padding: bool, optional
+        If True, pad the signal on the right so its last sample is covered.
+        This requires a positive step no larger than the patch size.
+        By default, only full patches of the original signal are extracted.
     
     """
     if signals.ndim > 2:
@@ -260,14 +266,27 @@ def extract_patches(
 
     rng = np.random.Generator(np.random.PCG64(random_state))
     n_signals, l_signals = signals.shape
-    max_pps = (l_signals - patch_size) / step + 1
-    if not max_pps.is_integer() and limits is None and n_signals == 1:
+    if allow_padding:
+        if not 1 <= step <= patch_size:
+            raise ValueError("'step' must be positive and no larger than 'patch_size'")
+        if l_signals == 0:
+            raise ValueError("'signals' must contain at least one sample")
+        if l_signals < patch_size:
+            padding = patch_size - l_signals
+        else:
+            padding = (patch_size - l_signals) % step
+        if padding:
+            signals = np.pad(signals, ((0, 0), (0, padding)))
+            l_signals = signals.shape[1]
+
+    trailing = (l_signals - patch_size) % step
+    if trailing and l_signals >= patch_size and limits is None and n_signals == 1:
         warnings.warn(
             "'signals' cannot be fully divided into patches, the last"
-            f" {(max_pps-1)*step % step:.0f} bins of each signal will be left out",
+            f" {trailing} bins of each signal will be left out",
             RuntimeWarning
         )
-    max_pps = int(max_pps)
+    max_pps = max(0, (l_signals - patch_size) // step + 1)
 
 
     
@@ -282,15 +301,12 @@ def extract_patches(
         window_limits = []
         max_patches = 0
         for p0, p1 in limits:
-            p0 += patch_min - patch_size
-            p1 -= patch_min
-            if p0 < 0:
-                p0 = 0
-            if p1 + patch_size >= l_signals:
-                p1 = l_signals - patch_size
+            p0 = max(0, p0 + patch_min - patch_size)
+            # Include the last eligible start in the half-open range.
+            p1 = min(p1 - patch_min + 1, l_signals - patch_size + 1)
             
             window_limits.append((p0, p1))
-            max_patches += int(np.ceil((p1-p0)/step))
+            max_patches += len(range(p0, p1, step))
 
     if n_patches is None:
         n_patches = max_patches
@@ -333,9 +349,20 @@ def extract_patches(
             n_patches = patches.shape[0]
     
     # Extract a limited number of patches randomly selected.
-    else:
+    elif n_patches:
+        eligible = range(n_signals)
+        if not allow_allzeros:
+            eligible = [
+                i for i, (start, stop) in enumerate(window_limits)
+                if start < stop and signals[i, start:stop + patch_size - 1].any()
+            ]
+            if not eligible:
+                raise ValueError(
+                    "no non-zero patches could be extracted with the given "
+                    "signals, limits and parameters (all patches are all-zero)"
+                )
         for k in range(n_patches):
-            i = rng.integers(0, n_signals)
+            i = eligible[rng.integers(0, len(eligible))]
             j = rng.integers(*window_limits[i])
             signal_aux = signals[i, j:j+patch_size]
             if not allow_allzeros:

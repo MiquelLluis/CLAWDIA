@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from dictol.LRSDL import LRSDL
 
 import clawdia
 from clawdia.dictionaries import DictionaryLRSDL
@@ -96,21 +97,46 @@ def test_reproducibility(reference_model, trained_model):
         "Shared dictionary differs from reference")
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_fit_restores_numpy_random_state(monkeypatch, fails):
+    def fake_fit(self, *args, **kwargs):
+        assert np.random.random() == np.random.RandomState(11).random_sample()
+        if fails:
+            raise RuntimeError("training failed")
+
+    monkeypatch.setattr(LRSDL, "fit", fake_fit)
+    model = DictionaryLRSDL(k=1, k0=1)
+    samples = np.ones((4, 3))
+    labels = np.array([1, 1, 2, 2])
+    settings = dict(y_true=labels, l_atoms=3, iterations=1, random_seed=11)
+    previous_state = np.random.get_state()
+    try:
+        np.random.seed(123)
+        if fails:
+            with pytest.raises(RuntimeError, match="training failed"):
+                model.fit(samples, **settings)
+        else:
+            model.fit(samples, **settings)
+        assert np.random.random() == np.random.RandomState(123).random_sample()
+    finally:
+        np.random.set_state(previous_state)
+
+
 # -----------------------------------------------------------------------------
 # Parameterized input validation
 # -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("invalid_y_true", [
-    [1, 1, 2],  # List instead of ndarray
-    np.array([1.5, 2.0, 1.0]),  # Float labels
-    np.array([0, 0, 1])  # Labels starting at 0
-], ids=["list_labels", "float_labels", "zero_based_labels"])
-def test_fit_input_validation(invalid_y_true, default_model):
-    """Verify proper error handling for invalid y_true configurations."""
-    X = np.random.randn(len(invalid_y_true), 20)
-    
-    with pytest.raises((TypeError, ValueError)):
-        default_model.fit(X, y_true=invalid_y_true, l_atoms=20, iterations=10)
+@pytest.mark.parametrize(("labels", "error", "message"), [
+    ([1, 1, 2], TypeError, "must be a numpy array"),
+    (np.array([1.0, 1.0, 2.0]), TypeError, "labels must be integers"),
+    (np.array([0, 0, 1]), ValueError, "consecutive integers starting from 1"),
+    (np.array([1, 1, 3]), ValueError, "consecutive integers starting from 1"),
+    (np.array([1, 2]), ValueError, "one label per sample"),
+    (np.array([[1], [1], [2]]), ValueError, "one label per sample"),
+])
+def test_fit_rejects_invalid_labels(labels, error, message, default_model):
+    with pytest.raises(error, match=message):
+        default_model.fit(np.ones((3, 5)), y_true=labels, l_atoms=5, iterations=1)
 
 
 # -----------------------------------------------------------------------------
@@ -141,10 +167,8 @@ def test_threshold_filtering(reproducibility_data, default_model, training_confi
     training_config_copy = training_config.copy()
     training_config_copy['threshold'] = 1
     
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(ValueError, match="insufficient effective training windows"):
         default_model.fit(X, y_true=y_true, **training_config_copy)
-    
-    assert "not enough training samples" in str(excinfo.value)
 
 
 # -----------------------------------------------------------------------------
@@ -158,3 +182,40 @@ def test_post_training_attributes(trained_model):
     assert trained_model.D.shape[1] == trained_model.k * n_classes
     assert trained_model.D0.shape[1] == trained_model.k0
     assert hasattr(trained_model, 'X') and trained_model.X is not None
+
+
+@pytest.mark.parametrize("dtype", [float, np.int64])
+def test_predict_normalizes_without_modifying_input(default_model, monkeypatch, dtype):
+    default_model.D = np.ones((2, 1))
+
+    def fake_predict(samples, *, loss_mat):
+        np.testing.assert_allclose(samples, [[0.6], [0.8]])
+        assert loss_mat
+        return np.array([1]), np.array([[0.5]])
+
+    monkeypatch.setattr(default_model, "_predict", fake_predict)
+    samples = np.array([[99, 3, 4, 99]], dtype=dtype)
+    samples.flags.writeable = False
+    labels, losses = default_model.predict(
+        samples, offset=1, threshold=0.5, with_losses=True
+    )
+    np.testing.assert_array_equal(samples, [[99, 3, 4, 99]])
+    np.testing.assert_array_equal(labels, [-1])
+    np.testing.assert_array_equal(losses, [0.5])
+
+
+def test_predict_requires_a_fitted_model(default_model):
+    with pytest.raises(RuntimeError, match="must be fitted"):
+        default_model.predict(np.ones((1, 2)))
+
+
+@pytest.mark.parametrize(("samples", "offset", "message"), [
+    ([[1.0, 0.0]], -1, "non-negative integer"),
+    ([[1.0, 0.0]], 1, "enough samples"),
+    ([[0.0, 0.0]], 0, "non-zero L2 norms"),
+    ([[np.nan, 1.0]], 0, "finite, non-zero L2 norms"),
+])
+def test_predict_rejects_invalid_windows(samples, offset, message, default_model):
+    default_model.D = np.ones((2, 1))
+    with pytest.raises(ValueError, match=message):
+        default_model.predict(np.asarray(samples), offset=offset)

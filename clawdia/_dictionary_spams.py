@@ -1,5 +1,6 @@
 import time
 import warnings
+from copy import deepcopy
 
 import numpy as np
 from numpy.typing import NDArray
@@ -31,6 +32,10 @@ class DictionarySpams:
     various utilities for signal preprocessing, composite models of denoising
     (such as iterative reconstruction), and the ability to easily save and
     load the dictionary's state.
+
+    CLAWDIA stores atoms as rows in C-contiguous arrays of shape
+    ``(d_size, a_length)``. The wrapper transposes these arrays when calling
+    SPAMS, which expects atoms as columns in Fortran-contiguous arrays.
 
     Attributes
     ----------
@@ -307,7 +312,8 @@ class DictionarySpams:
             patch_size=self.a_length,
             step=step,
             l2_normed=True,
-            return_norm_coefs=True
+            return_norm_coefs=True,
+            allow_padding=True
         )
         code = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
@@ -318,7 +324,7 @@ class DictionarySpams:
         )
         patches = ((self.components.T @ code) * norms).T
 
-        signal_rec = lib.reconstruct_from_patches_1d(patches, step)
+        signal_rec = lib.reconstruct_from_patches_1d(patches, step)[:signal.size]
 
         return signal_rec, code
 
@@ -335,7 +341,9 @@ class DictionarySpams:
 
         step : int, 1 by default
             Sample interval between each patch extracted from signal.
-            Determines the number of patches to be extracted. 1 by default.
+            Must be no larger than the atom length. Zero padding is used when
+            needed to cover the last sample, and the result is trimmed to the
+            input length.
 
         normed : boolean, True by default
             Normalize the result to the maximum absolute value.
@@ -373,7 +381,7 @@ class DictionarySpams:
 
         patches, norms = lib.extract_patches(
             strains, patch_size=self.a_length, step=step, l2_normed=normed_windows,
-            return_norm_coefs=True
+            return_norm_coefs=True, allow_padding=True
         )
         codes = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
@@ -390,7 +398,8 @@ class DictionarySpams:
 
         reconstructions = np.empty_like(strains)
         for i in range(ns):
-            reconstructions[i] = lib.reconstruct_from_patches_1d(patches[i], step)
+            reconstruction = lib.reconstruct_from_patches_1d(patches[i], step)
+            reconstructions[i] = reconstruction[:strains.shape[1]]
 
         return reconstructions
 
@@ -449,7 +458,8 @@ class DictionarySpams:
             i0 = i1
             minibatch = signals[i0:]
             out[i0:] = self._reconstruct_batch(
-                minibatch, sc_lambda=sc_lambda, step=step, **kwargs
+                minibatch, sc_lambda=sc_lambda, step=step,
+                normed_windows=normed_windows, **kwargs
             )
 
         if normed and out.any():
@@ -725,7 +735,7 @@ class DictionarySpams:
             _worst = 0.5
             _eps = 1e-2    # start a hair above worst
         elif loss_func == 'overlap':
-            lossf = lambda x: estimators.doverlap(x, reference_)
+            lossf = lambda x: estimators.doverlap(x, reference_, at=1)
             _worst = 0.5   # dOverlap in [0, ~0.5] in practice; theoretical worst = 1.0 for full anticorrelation
             _eps = 1e-3    # keep this very close to 0.5
         elif callable(loss_func):
@@ -757,16 +767,21 @@ class DictionarySpams:
             # then rises linearly
             return intercept + slope * (l_rec_log - log_l_min)
 
-        rec = None
+        best_evaluation = None
+
         def cost_function(l_rec_log):
             """Function to be minimized."""
-            nonlocal rec
-            l_rec = 10 ** l_rec_log  # Opitimizes lambda in log. space!
+            nonlocal best_evaluation
+            l_rec = 10 ** l_rec_log
             rec = self.reconstruct(strain_, l_rec, step=step, normed=normed, **kwargs_lasso)
             if rec.any():
-                return lossf(rec)
-            # If reconstruction is identically zero, steer away from larger lambda:
-            return _null_penalty(l_rec_log)
+                candidate_loss = lossf(rec)
+            else:
+                # Steer away from larger lambda when the reconstruction is zero.
+                candidate_loss = _null_penalty(l_rec_log)
+            if best_evaluation is None or candidate_loss <= best_evaluation[1]:
+                best_evaluation = (l_rec_log, candidate_loss, rec)
+            return candidate_loss
 
         if verbose:
             # Add maximum verbosity to `scipy.optimize.minimize_scalar`, unless
@@ -779,11 +794,14 @@ class DictionarySpams:
 
         result = scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize)
         l_opt = 10 ** result['x']
-        loss = result['fun']
+        if best_evaluation is not None and best_evaluation[0] == result['x']:
+            _, loss, rec = best_evaluation
+        else:
+            rec = self.reconstruct(strain_, l_opt, step=step, normed=normed, **kwargs_lasso)
+            loss = lossf(rec) if rec.any() else _null_penalty(result['x'])
 
         # If the section to be optimised was shorter than the whole strain,
         # we need to reconstruct the whole strain with the found lambda.
-        # Otherwise, we keep the `rec` value directly from the cost function.
         if limits is not None:
             if verbose:
                 print("Reconstructing the whole strain with the optimal lambda found.")
@@ -813,10 +831,8 @@ class DictionarySpams:
     def save(self, file):
         """Save the current state of the DictionarySpams object to a file.
 
-        This method saves all attributes of the object as a `.npz` file. 
-        If the object has not been trained, certain attributes (`lambda1`, 
-        `n_train`, and `t_train`) are removed to avoid potential issues when 
-        reloading the state.
+        This method saves the model state as a `.npz` file, including the
+        training defaults of an untrained dictionary.
 
         Parameters
         ----------
@@ -827,52 +843,18 @@ class DictionarySpams:
             in binary mode.
 
         """
-        vars_ = vars(self)
-        to_remove = []
-
-        if not self.trained:
-            # To avoid silent bugs in the future
-            to_remove += ['lambda1', 'n_train', 't_train']
-
-        for attr in to_remove:
-            vars_.pop(attr)
-
-        np.savez(file, **vars_)
+        state = vars(self).copy()
+        state['_clawdia_format_version'] = 1
+        np.savez(file, **state)
 
     def copy(self):
-        """Return a copy of the dictionary.
-
-        Returns a new instance of the same dictionary with the same values
-        and state.
-
-        Returns
-        -------
-        dico_copy : DictionarySpams
-            A copy of the current dictionary.
-        
-        """
-        dico_copy = DictionarySpams(
-            dict_init=self.components.copy(),
-            model=self.model,
-            lambda1=self.lambda1,
-            batch_size=self.batch_size,
-            identifier=self.identifier,
-            n_iter=self.n_iter,
-            n_train=self.t_train,
-            trained=self.trained,
-            mode_traindl=self.mode_traindl,
-            modeD_traindl=self.modeD_traindl,
-            mode_lasso=self.mode_lasso
-        )
-        if self.trained:
-            # Retain the initial components of the dictionary.
-            dico_copy.dict_init = self.dict_init
-
-        return dico_copy
+        """Return an independent copy of the dictionary and its training state."""
+        return deepcopy(self)
     
     def reset(self):
-        """Reset the dictionary to its initial (untrained) state."""
+        """Restore the initial atoms and discard the SPAMS training state."""
         self.components = self.dict_init
+        self.model = None
         self.trained = False
         self.n_train = None
         self.t_train = None

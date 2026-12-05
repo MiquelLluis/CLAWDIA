@@ -21,7 +21,7 @@ class Pipeline:
     
     """
     def __init__(self, *, dico_den, dico_den_params, dico_clas, dico_clas_params):
-        if dico_den.components.shape[0] > dico_clas.D.shape[0]:
+        if dico_den.components.shape[1] > dico_clas.D.shape[0]:
             raise ValueError(
                 "the length of the atoms of the denoising dictionary must be shorter"
                 " or equal to the length of the atoms of the classification dictionary"
@@ -34,15 +34,22 @@ class Pipeline:
         self.dico_clas_params = dico_clas_params
 
     def __call__(self, strains, with_losses=False, with_preprocessed=False):
+        """Classify strains of shape ``(n_signals, n_samples)``.
+
+        Return labels by default. When requested, append losses and
+        preprocessed strains in that order.
+        """
         chewed = self._preprocess(strains)
         results = self._predict(chewed, with_losses=with_losses)
         if with_preprocessed:
-            results += (chewed,)
+            if not isinstance(results, tuple):
+                results = (results,)
+            results = (*results, chewed)
         return results
 
     def _preprocess(self, strains):
         # Denoise + norm
-        pps = self.dico_den.reconstruct_minibatch(strains.T, normed=True, **self.dico_den_params).T
+        pps = self.dico_den.reconstruct_minibatch(strains, normed=True, **self.dico_den_params)
         return pps
 
     def _predict(self, strains, with_losses=False):
