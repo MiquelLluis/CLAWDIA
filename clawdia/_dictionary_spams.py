@@ -291,7 +291,7 @@ class DictionarySpams:
         tic = time.perf_counter()
         components, model = _train_dl_checked(
             patches.T,            # SPAMS works with Fortran order.
-            D=self.components.T,  #
+            D=self.components.T,  # ↑
             model=self.model,
             batchsize=self.batch_size,
             K=self.d_size,  # In SPAMS argo, the dictionary size is the number of atoms.
@@ -342,7 +342,7 @@ class DictionarySpams:
         )
         code = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
-            D=self.components.T,  #
+            D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
             **kwargs_lasso
@@ -408,7 +408,7 @@ class DictionarySpams:
         )
         codes = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
-            D=self.components.T,  #
+            D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
             **kwargs
@@ -608,7 +608,7 @@ class DictionarySpams:
 
         # First iteration outside:
         if verbose:
-                print(f"\nIteration 0")
+                print("\nIteration 0")
                 print(f"Signals remaining: {n_signals}")
         
         step_reconstructions = self.reconstruct_minibatch(
@@ -942,7 +942,7 @@ class DictionarySpams:
             
             if None in (self.a_length, self.d_size):
                 raise TypeError(
-                    f"'a_length' and 'd_size' must be explicitly provided along 'signal_pool'"
+                    "'a_length' and 'd_size' must be explicitly provided along 'signal_pool'"
                 )
             
             if (self.a_length >= self.d_size) and not ignore_completeness:

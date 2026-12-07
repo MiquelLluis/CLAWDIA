@@ -9,8 +9,8 @@ for presenting and analyzing outcomes, such as confusion matrices, dictionary
 atoms, and spectrograms.
 
 """
-from colorsys import rgb_to_hls, hls_to_rgb
 import itertools as it
+from colorsys import hls_to_rgb, rgb_to_hls
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -88,9 +88,9 @@ def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None
             format_str = lambda *args: '{}\n{:d}%'.format(*args)
     elif mode == 'percent':
         if plt.rcParams["text.usetex"]:
-            format_str = lambda *args: '{:d}%'.format(args[1]).replace('%', r'\,\%')
+            format_str = lambda *args: f'{args[1]:d}%'.replace('%', r'\,\%')
         else:
-            format_str = lambda *args: '{:d}%'.format(args[1])
+            format_str = lambda *args: f'{args[1]:d}%'
     elif mode == 'absolute':
         format_str = lambda *args: str(args[0])
     else:
