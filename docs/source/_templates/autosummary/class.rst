@@ -9,5 +9,4 @@
 
 .. autoclass:: {{ objname }}
    :members:
-   :inherited-members:
    :show-inheritance:

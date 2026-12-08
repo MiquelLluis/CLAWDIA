@@ -3,23 +3,41 @@
     width: 20%;  /* Default is ~300px, reduce or increase as needed */
 }
 
-/* Small module-path line above the main class title */
+/* Module path above the title of a generated API page. */
 .bd-article p.module-path {
-  margin-top: 0;                 /* no space above */
-  margin-bottom: 0.15rem;        /* tiny gap to H1 */
-  font-size: 1.5rem;             /* a bit smaller than body text */
+  margin-top: 0;
+  margin-bottom: 0.15rem;
+  font-size: 1.5rem;
   font-weight: 400;
-  
 }
 
-/* Remove the usual top margin on the first H1 after the module path */
-.bd-article p.module-path + h1 {
+.bd-article p.module-path + section > h1 {
   margin-top: 0;
 }
 
+/* Preserve the landing-page layout with reStructuredText markup. */
+.bd-article #clawdia > h1 {
+  font-family: "Times New Roman", Times, serif;
+  text-align: right;
+}
 
-/* Hide the "ClassName." prefix in signatures
-   (this affects both the page body and the right-hand TOC). */
-.sig-prename.descclassname {
-  display: none !important;
+.bd-article .landing-subtitle {
+  font-size: 1.6em;
+  font-style: italic;
+  text-align: right;
+}
+
+.bd-article .documentation-link {
+  margin: 30px 0;
+  text-align: center;
+}
+
+.bd-article .documentation-link a {
+  display: inline-block;
+  padding: 12px 24px;
+  border-radius: 6px;
+  background-color: #8400bc;
+  color: #fff;
+  font-size: 1.1rem;
+  text-decoration: none;
 }
