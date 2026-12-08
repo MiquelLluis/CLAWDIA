@@ -29,6 +29,8 @@ extensions = [
 ]
 
 autosummary_generate = True
+# Use the implementation signature and document types in the docstrings.
+autodoc_typehints = "none"
 autodoc_default_options = {
     "special-members": "__init__",
     "inherited-members": True,
