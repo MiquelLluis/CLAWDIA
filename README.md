@@ -44,7 +44,18 @@ training schemes, and more efficient back-ends (including compiled extensions)
 are also foreseen.
 
 
-## [DOCUMENTATION](https://miquellluis.github.io/CLAWDIA/)
+# Documentation
+
+Browse the [CLAWDIA documentation](https://miquellluis.github.io/CLAWDIA/) for the API reference.
+
+
+# Installation
+
+From the root of a CLAWDIA checkout, run:
+```bash
+pip install .
+```
+
 
 
 # Citation
@@ -55,6 +66,29 @@ when using the software in academic work:
     Miquel Llorens-Monteagudo, Alejandro Torres-Forné, and José A. Font.
     “CLAWDIA: A Dictionary Learning Framework for Gravitational-Wave Data Analysis.”
     Machine Learning: Science and Technology 7, no. 4 (2026): 045014. https://doi.org/10.1088/2632-2153/ae7e3a.
+
+BibTeX entry adapted from SciX (ADS):
+
+```bibtex
+@ARTICLE{clawdia,
+       author = {{Llorens-Monteagudo}, Miquel and {Torres-Forn{\'e}}, Alejandro and {Font}, Jos{\'e} A.},
+        title = "{CLAWDIA: a dictionary learning framework for gravitational-wave data analysis}",
+      journal = {Machine Learning: Science and Technology},
+     keywords = {dictionary learning, open-source software, machine learning, gravitational waves, data analysis, Instrumentation and Methods for Astrophysics, General Relativity and Quantum Cosmology},
+         year = 2026,
+        month = aug,
+       volume = {7},
+       number = {4},
+          eid = {045014},
+        pages = {045014},
+          doi = {10.1088/2632-2153/ae7e3a},
+archivePrefix = {arXiv},
+       eprint = {2511.16750},
+ primaryClass = {astro-ph.IM},
+       adsurl = {https://scixplorer.org/abs/2026MLS&T...7d5014L},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
+```
 
 
 This paper should be taken as the primary reference for clawdia, and
