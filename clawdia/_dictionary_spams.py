@@ -88,10 +88,23 @@ class DictionarySpams:
     identifier : str
         Optional identifier or note for distinguishing the dictionary.
 
+    See Also
+    --------
+    clawdia.lib.extract_patches : Extract initial atoms from a signal pool.
+
+    Notes
+    -----
+    CLAWDIA's public arrays use row-oriented atoms and patches. The
+    training and sparse-coding calls transpose those arrays for SPAMS,
+    which expects column-oriented, Fortran-contiguous input [1]_.
+
+    For a discussion of the relationship between training and reconstruction
+    regularisation, see :ref:`regularisation-parameter-coupling`.
+
     References
     ----------
-    .. [Spams] SPAMS (for Python),
-        http://spams-devel.gforge.inria.fr/, accessed October 2025.
+    .. [1] SPAMS for Python documentation.
+           https://thoth.inrialpes.fr/people/mairal/spams/doc-python/html/
     
     """
     def __init__(self,

@@ -51,4 +51,5 @@ requirement and runtime dependencies.
     :maxdepth: 2
 
     modules
+    technical_notes/index
 
