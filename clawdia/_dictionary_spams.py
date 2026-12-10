@@ -423,17 +423,57 @@ class DictionarySpams:
 
     def reconstruct_batch(self, signals, sc_lambda, out=None, step=1, normed=True,
                           verbose=True, **kwargs):
-        """TODO
+        """Reconstruct a batch of signals in a single sparse-coding call.
 
-        Reconstruct multiple signals, each one as a sparse combination of
-        dictionary atoms.
+        Reassemble each signal by averaging its overlapping reconstructed
+        patches. Use this method when the temporary arrays for the entire
+        batch fit comfortably in memory.
 
-        WARNING: Only viable for small 'signals' set, it is really memory
-        expensive (all patches are stored in a single array in memory).
+        Parameters
+        ----------
+        signals : ndarray of shape (n_signals, n_samples)
+            Signals to reconstruct, with one signal per row.
+        sc_lambda : float
+            Regularisation parameter for sparse coding.
+        out : ndarray, optional
+            Deprecated argument retained for compatibility. Its value is
+            ignored.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        normed : bool, optional
+            If True (default), normalise each nonzero reconstruction by its
+            peak absolute amplitude.
+        verbose : bool, optional
+            Retained for compatibility. Its value is ignored.
+        **kwargs
+            Extra arguments passed to ``spams.lasso``, with
+            ``return_reg_path=False``. Also accepts `normed_windows` to control
+            patch normalisation, as in `reconstruct_minibatch`.
 
-        WARNING: 'out' deprecated, left for backwards compatibility but will
-        be ignored if given.
+        Returns
+        -------
+        ndarray of shape (n_signals, n_samples)
+            Reconstructed signals.
 
+        See Also
+        --------
+        reconstruct_minibatch : Process large batches in smaller groups.
+
+        Notes
+        -----
+        For signals much longer than an atom, one dense patch array takes
+        roughly ``a_length / step`` times as much memory as the input. Small
+        steps relative to the atom length cause many windows to overlap, so
+        most input samples are copied into multiple patches. Patch
+        normalisation, sparse coding and patch reconstruction can add further
+        temporary allocations.
+
+        For example, 1,000 signals of 4,096 ``float64`` samples each occupy
+        about 31 MiB, and the final output occupies another 31 MiB. With
+        256-sample atoms and ``step=1``, one dense patch array alone takes
+        about 7.3 GiB. With ``step=128`` (50% overlap), the same patch array
+        takes about 61 MiB. With modest batches or little overlap, the memory
+        savings from :meth:`reconstruct_minibatch` can be small.
         """
         out = self._reconstruct_batch(signals, sc_lambda=sc_lambda, step=step, **kwargs)
 
