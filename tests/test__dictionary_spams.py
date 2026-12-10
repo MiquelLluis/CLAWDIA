@@ -550,6 +550,17 @@ class TestReconstructMarginConstrained:
 
 
 class TestReconstructIterative:
+    def test_accepts_single_signal_as_1d_array(self, identity_dictionary):
+        """Return the same one-row outputs for a signal and a one-row batch."""
+        signal = np.array([1.0, 0.5, 0.0, 0.0])
+        options = dict(sc_lambda=0.2, normed=False, full_output=True, verbose=False)
+
+        result = identity_dictionary.reconstruct_iterative(signal, **options)
+        expected = identity_dictionary.reconstruct_iterative(signal[np.newaxis, :], **options)
+
+        for actual, reference in zip(result, expected):
+            np.testing.assert_array_equal(actual, reference)
+
     def test_soft_thresholds_residual_and_conserves_signal(self, identity_dictionary):
         """Recover the known reconstruction and stop once the residual stabilises."""
         signals = np.array(
