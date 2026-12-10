@@ -218,6 +218,35 @@ def semibool_bisect(f, a, b, args=(), xtol=_xtol, rtol=_rtol, maxiter=100, verbo
     return solver_stats
 
 
+def _patch_grid(signal_length, patch_size, step, allow_padding):
+    """Return the number of regularly spaced patches and the right padding.
+
+    Returns
+    -------
+    n_patches : int
+        Number of patches per signal before applying any extraction limits.
+    padding : int
+        Number of zero samples to append to the right of each signal.
+    """
+    if isinstance(patch_size, (bool, np.bool_)) or not isinstance(
+        patch_size, (int, np.integer)
+    ) or patch_size <= 0:
+        raise ValueError("'patch_size' must be a positive integer")
+    if isinstance(step, (bool, np.bool_)) or not isinstance(
+        step, (int, np.integer)
+    ) or step <= 0:
+        raise ValueError("'step' must be a positive integer")
+
+    patch_size = int(patch_size)
+    step = int(step)
+    span = signal_length - patch_size
+    if allow_padding:
+        n_steps = (max(span, 0) + step - 1) // step
+        padded_length = patch_size + n_steps * step
+        return n_steps + 1, padded_length - signal_length
+    return span // step + 1, 0
+
+
 @overload
 def extract_patches(
     signals, *, patch_size, n_patches=None, random_state=None,
@@ -303,14 +332,7 @@ def extract_patches(
     signals = np.asarray(signals)
     if signals.ndim not in (1, 2):
         raise ValueError("'signals' must be a 1d- or 2d-array")
-    if isinstance(patch_size, (bool, np.bool_)) or not isinstance(
-        patch_size, (int, np.integer)
-    ) or patch_size <= 0:
-        raise ValueError("'patch_size' must be a positive integer")
-    if isinstance(step, (bool, np.bool_)) or not isinstance(
-        step, (int, np.integer)
-    ) or step <= 0:
-        raise ValueError("'step' must be a positive integer")
+    max_pps, padding = _patch_grid(signals.shape[-1], patch_size, step, allow_padding)
     if n_patches is not None and (
         isinstance(n_patches, (bool, np.bool_))
         or not isinstance(n_patches, (int, np.integer))
@@ -361,22 +383,17 @@ def extract_patches(
     # given 'step' ignoring the limits.
 
     rng = np.random.Generator(np.random.PCG64(random_state))
-    trailing = max(original_length - patch_size, 0) % step
-    if allow_padding:
-        if original_length < patch_size:
-            padding = patch_size - original_length
-        else:
-            padding = (step - trailing) % step
-        if padding:
-            signals = np.pad(signals, ((0, 0), (0, padding)))
-    elif trailing and limits is None and n_signals == 1:
-        warnings.warn(
-            "'signals' cannot be fully divided into patches, the last"
-            f" {trailing} bins of each signal will be left out",
-            RuntimeWarning
-        )
+    if padding:
+        signals = np.pad(signals, ((0, 0), (0, padding)))
+    elif not allow_padding and limits is None and n_signals == 1:
+        trailing = (original_length - int(patch_size)) % int(step)
+        if trailing:
+            warnings.warn(
+                "'signals' cannot be fully divided into patches, the last"
+                f" {trailing} bins of each signal will be left out",
+                RuntimeWarning
+            )
     l_signals = signals.shape[1]
-    max_pps = (l_signals - patch_size) // step + 1
 
     # Compute the maximum TOTAL number of patches and the limits from where to
     # extract patches for each signal.
