@@ -725,58 +725,70 @@ class DictionarySpams:
 
         return (rec, code, result) if full_output else rec
 
-    def reconstruct_iterative(self, signals, sc_lambda=0.01, step=1, batchsize=64,
-                                        max_iter=100, threshold=0.001, normed=True,
-                                        full_output=False, verbose=True, kwargs_lasso=None):
-        """Reconstruct multiple signals using iterative residual subtraction.
+    def reconstruct_iterative(self,
+            signals, sc_lambda=0.01, step=1, batchsize=None, max_iter=100,
+            threshold=0.001, normed=True, full_output=False, verbose=True,
+            kwargs_lasso=None):
+        """Reconstruct a signal by repeatedly sparse-coding its residual.
 
-        This method reconstructs each signal by iteratively updating and
-        accumulating reconstructions. In the first iteration, the original 
-        input signal is reconstructed and then subtracted from itself to 
-        obtain the initial residual. In each subsequent iteration, a new 
-        reconstruction is generated from the current residual and subtracted 
-        from it, producing an updated residual for the next iteration, while 
-        also being added to the cumulative reconstruction. The process 
-        repeats until the Euclidean norm of the difference between consecutive 
-        residuals falls below a specified threshold, which sets the convergence 
-        criterion.
-
-        NOTE: In contrast with the usual procedure, the windows into which each
-        signal is split are not normalised. This is needed to enhance the
-        dictionary discrimination. Otherwise, the residuals are amplified at
-        each iteration, the algorithm takes longer to converge, and some
-        ad-hoc tests showed it also messes up with the resulting shape.
+        Build up the reconstruction by repeatedly reconstructing what
+        remains of the signal. A single call can process several signals,
+        each with its own stopping point.
 
         Parameters
         ----------
         signals : ndarray of shape (n_samples,) or (n_signals, n_samples)
             A single signal or a batch with one signal per row.
         sc_lambda : float, optional
-            Sparsity control parameter for reconstruction.
+            Regularisation parameter for sparse coding. The default is 0.01.
         step : int, optional
-            Step size for the reconstruction.
-        batchsize : int, optional
-            Number of signals processed in each minibatch.
+            Spacing in samples between consecutive patches. The default is 1.
+        batchsize : int or None, optional
+            Number of signals per minibatch. If None (default),
+            :meth:`reconstruct_minibatch` sizes each group to target 16 MiB
+            for one dense patch array.
         max_iter : int, optional
-            Maximum number of iterations before stopping.
+            Maximum number of iterations, including the initial
+            reconstruction. The default is 100.
         threshold : float, optional
-            Convergence threshold based on the relative change in residuals.
+            Stop processing a signal when the L2 norm of the change in
+            its residual falls below this value. The default is 0.001.
         normed : bool, optional
-            If True, the reconstructed signals are normalised to their maximum
-            absolute amplitude after convergence.
+            If True (default), scale each nonzero final reconstruction by
+            its peak absolute amplitude.
         full_output : bool, optional
-            If True, returns additional output values (residuals and iteration counts).
+            If True, also return the residuals and per-signal iteration counts.
         verbose : bool, optional
-            If True, prints progress information at each iteration.
+            If True (default), display minibatch and iteration progress.
         kwargs_lasso : dict, optional
-            Additional arguments for the Lasso reconstruction method.
+            Extra arguments passed to ``spams.lasso``.
 
         Returns
         -------
-        ndarray or tuple
-            The final reconstructed signals. If `full_output` is True, also returns the residuals
-            and the number of iterations per signal.
+        reconstructions : ndarray of shape (n_signals, n_samples)
+            Final accumulated reconstructions. A one-dimensional input
+            yields a single row.
+        residuals : ndarray of shape (n_signals, n_samples)
+            Input signals minus the unnormalised reconstructions. Returned
+            only when `full_output` is True.
+        iters : ndarray of shape (n_signals,)
+            Iteration count for each signal. Returned only when
+            `full_output` is True.
 
+        See Also
+        --------
+        reconstruct_minibatch : Reconstruct signals in minibatches.
+
+        Notes
+        -----
+        Subtract the initial reconstruction from the input to obtain a
+        residual. At each subsequent step, reconstruct the residual, add
+        the result to the accumulated reconstruction, and subtract it from
+        the residual. A zero initial reconstruction stops the process
+        immediately for that signal.
+
+        During sparse coding, patches retain their original amplitude. This
+        prevents small residuals from being amplified between iterations.
         """
         if signals.ndim == 1:
             signals = signals[np.newaxis, :]
