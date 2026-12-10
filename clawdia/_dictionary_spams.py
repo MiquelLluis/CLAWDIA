@@ -1064,19 +1064,17 @@ class DictionarySpams:
         return rec, l_opt, loss
 
     def save(self, file):
-        """Save the current state of the DictionarySpams object to a file.
-
-        This method saves all initialized or trained attributes of the object
-        as a `.npz` file.
+        """Save the dictionary state to a NumPy archive.
 
         Parameters
         ----------
-        file : str or file-like object
-            The file path or file object where the state of the object will 
-            be saved. If a string is provided, it specifies the path to the 
-            `.npz` file. If a file-like object is given, it must be writable 
-            in binary mode.
+        file : str or path-like or file-like
+            Destination path or writable binary file object. For paths,
+            `numpy.savez` appends the ``.npz`` suffix if needed.
 
+        See Also
+        --------
+        clawdia.dictionaries.load : Restore the saved dictionary.
         """
         vars_ = vars(self).copy()
         vars_['_clawdia_format_version'] = 1
