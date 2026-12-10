@@ -310,6 +310,40 @@ class TestReconstruct:
 
 
 class TestBatchAndMinibatchReconstruction:
+    @pytest.mark.parametrize(
+        "n_signals, n_samples, step, dtype, batchsize, expected_batches",
+        [
+            pytest.param(5,  7, 2, np.float64, None, [2, 2, 1], id="padded-overlap"),
+            pytest.param(5,  7, 4, np.float64, None,    [3, 2], id="larger-step"),
+            pytest.param(5,  7, 2, np.float32, None,    [4, 1], id="smaller-dtype"),
+            pytest.param(5,  2, 2, np.float64, None,       [5], id="short-signal"),
+            pytest.param(5, 32, 1, np.float64, None,   [1] * 5, id="over-budget"),
+            pytest.param(5,  7, 2, np.float64,    4,    [4, 1], id="explicit-size"),
+            pytest.param(0,  7, 2, np.float64, None,        [], id="empty-input"),
+        ],
+    )  # fmt: skip
+    def test_minibatch_sizes_follow_patch_budget(
+        self, identity_dictionary, monkeypatch,
+        n_signals, n_samples, step, dtype, batchsize, expected_batches,
+    ):
+        """Size groups from the padded patch grid unless the caller overrides it."""
+        monkeypatch.setattr(dictionary_spams_module, "_RECONSTRUCTION_PATCH_TARGET_BYTES", 192)
+        signals = np.arange(n_signals * n_samples, dtype=dtype).reshape(n_signals, n_samples)
+        batch_sizes = []
+
+        def reconstruct_group(group, **kwargs):
+            batch_sizes.append(len(group))
+            return group
+
+        monkeypatch.setattr(identity_dictionary, "_reconstruct_batch", reconstruct_group)
+        options = {} if batchsize is None else {"batchsize": batchsize}
+        reconstruction = identity_dictionary.reconstruct_minibatch(
+            signals, sc_lambda=0.1, step=step, normed=False, verbose=False, **options
+        )
+
+        assert batch_sizes == expected_batches
+        np.testing.assert_array_equal(reconstruction, signals)
+
     def test_agree_with_analytical_reconstruction(self, identity_dictionary):
         """Soft-threshold two windows per row, including each padded tail."""
         signals = np.array(
