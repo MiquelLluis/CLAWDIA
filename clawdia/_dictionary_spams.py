@@ -607,7 +607,83 @@ class DictionarySpams:
         kwargs_bisect=None,
         kwargs_lasso=None
     ) -> tuple[NDArray, NDArray, NDArray] | NDArray:
-        """TODO"""
+        """Reconstruct a signal with background noise suppression as the priority.
+
+        Choose the sparse-coding regularisation parameter automatically from
+        a segment expected to contain only background noise. Then use that
+        parameter to reconstruct the full signal.
+
+        Parameters
+        ----------
+        signal : ndarray of shape (n_samples,)
+            Signal to reconstruct.
+        margin : int or tuple or list or ndarray
+            Samples expected to represent the background noise in `signal`.
+            An integer selects the leading samples as ``signal[:margin]``.
+            A pair selects the start and exclusive stop. An array supplies
+            the margin samples directly.
+        lambda_lims : tuple or list of (float, float)
+            Search endpoints. The margin reconstruction should be zero at
+            exactly one endpoint.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        normed : bool, optional
+            If True (default), normalise the reconstruction and coefficients by
+            the peak absolute amplitude of the reconstruction.
+        full_output : bool, optional
+            If True, also return sparse coefficients and solver results.
+        kwargs_bisect : dict, optional
+            Extra keyword arguments for `clawdia.lib.semibool_bisect`.
+        kwargs_lasso : dict, optional
+            Extra keyword arguments for ``spams.lasso``.
+
+        Returns
+        -------
+        rec : ndarray of shape (n_samples,)
+            Reconstructed signal. All zeros if the endpoints fail to bracket
+            the transition.
+        code : scipy.sparse.csc_matrix or None
+            Sparse coefficients of shape ``(d_size, n_patches)``, or None if
+            the transition was not bracketed. Returned only when `full_output`
+            is True.
+        result : dict
+            Bisection results in the format returned by
+            `clawdia.lib.semibool_bisect`. If the transition was not bracketed,
+            ``'converged'`` is False and ``'x'`` is the smaller endpoint.
+            Returned only when `full_output` is True.
+
+        See Also
+        --------
+        reconstruct : Reconstruct a signal at a fixed regularisation value.
+        clawdia.lib.semibool_bisect : Locate a zero-to-nonzero boundary.
+
+        Notes
+        -----
+        The search uses the L1 norm of the reconstructed margin (the sum of the
+        absolute sample values) as a measure of recovered noise [1]_. Bisection
+        assumes a single transition to an all-zero reconstruction within
+        `lambda_lims`. The full signal is reconstructed using the last tested
+        parameter on the nonzero side of the bracket, keeping the
+        regularisation close to the point where the reconstructed margin drops
+        to zero. Each bisection step depends on the previous result and
+        requires a separate margin reconstruction, adding cost compared with a
+        fixed parameter.
+
+        This method can be particularly useful for short transients with power
+        well above the background. Faint parts of the target waveform can be
+        suppressed along with the noise. In the GW170817 example [1]_, a 0.5 s
+        segment starting 0.2 s after merger served as the margin. The
+        reconstruction suppressed most of the background and recovered only
+        part of the waveform.
+
+        References
+        ----------
+        .. [1] M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font (2026).
+               CLAWDIA: a dictionary learning framework for gravitational-wave
+               data analysis. Machine Learning: Science and Technology 7(4),
+               045014, sections 3.1.2 and 5.1.
+               https://doi.org/10.1088/2632-2153/ae7e3a
+        """
         kwargs_bisect = {} if kwargs_bisect is None else dict(kwargs_bisect)
         kwargs_lasso = {} if kwargs_lasso is None else dict(kwargs_lasso)
 
