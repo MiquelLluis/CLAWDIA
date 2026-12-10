@@ -342,7 +342,7 @@ class TestBatchAndMinibatchReconstruction:
             signals, verbose=False, **options
         )
 
-        for reconstruction in (individual, batch, minibatch):
+        for reconstruction in (individual, batch, minibatch, adaptive):
             np.testing.assert_allclose(
                 reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
             )
