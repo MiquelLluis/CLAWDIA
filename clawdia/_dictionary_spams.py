@@ -1081,7 +1081,13 @@ class DictionarySpams:
         np.savez(file, **vars_)
 
     def copy(self):
-        """Return an independent copy of the dictionary and its training state."""
+        """Create an independent copy of the dictionary.
+
+        Returns
+        -------
+        DictionarySpams
+            Deep copy of the dictionary and its training state.
+        """
         return deepcopy(self)
     
     def reset(self):
