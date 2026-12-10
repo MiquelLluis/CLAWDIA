@@ -338,6 +338,9 @@ class TestBatchAndMinibatchReconstruction:
         minibatch = identity_dictionary.reconstruct_minibatch(
             signals, batchsize=2, verbose=False, **options
         )
+        adaptive = identity_dictionary.reconstruct_minibatch(
+            signals, verbose=False, **options
+        )
 
         for reconstruction in (individual, batch, minibatch):
             np.testing.assert_allclose(

@@ -13,6 +13,20 @@ from tqdm import tqdm
 
 from . import estimators, lib
 
+_RECONSTRUCTION_PATCH_TARGET_BYTES = 16 * 1024**2
+"""Memory target for one dense reconstruction patch array.
+
+Benchmarked on a Linux laptop (Intel Core i5-8365U, spams-bin 2.6.14) with 64
+signals of 4,096 float64 samples, 192 atoms of length 128, and
+``sc_lambda=0.2``. At ``step=1``, four signals used 15.5 MiB for their patches
+and were fastest among batch sizes 4, 8, 16, 32, and 64. The 16 MiB target
+selects four signals in that case and lets all 64 fit in one call at
+``step=16`` or ``step=64``, where that was faster.
+
+We chose 16 MiB as a conservative default to limit peak memory when patch
+overlap is high. The best target can vary with hardware and workload.
+"""
+
 # Remove warning from OpenMP, present in older versions of python-spams.
 if not '__version__' in dir(spams) or spams.__version__ <= '2.6.5.4': # pyright: ignore[reportAttributeAccessIssue]
     import os
@@ -484,7 +498,7 @@ class DictionarySpams:
 
         return out
 
-    def reconstruct_minibatch(self, signals, *, sc_lambda, step=1, batchsize=4, normed=True,
+    def reconstruct_minibatch(self, signals, *, sc_lambda, step=1, batchsize=None, normed=True,
                               normed_windows=True, verbose=True, **kwargs):
         """TODO
 
@@ -493,6 +507,17 @@ class DictionarySpams:
 
         """
         n_signals = signals.shape[0]
+        if n_signals == 0:
+            return np.empty_like(signals)
+
+        if batchsize is None:
+            patches_per_signal, _ = lib._patch_grid(
+                signals.shape[1], self.a_length, step, allow_padding=True
+            )
+            bytes_per_signal = patches_per_signal * int(self.a_length) * signals.itemsize
+            signals_in_budget = _RECONSTRUCTION_PATCH_TARGET_BYTES // bytes_per_signal
+            batchsize = min(n_signals, max(1, signals_in_budget))
+
         n_minibatch = n_signals // batchsize
         out = np.empty_like(signals)
         loop = range(n_minibatch)
