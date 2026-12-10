@@ -870,67 +870,65 @@ class DictionarySpams:
         kwargs_lasso=None,
         verbose=False
     ):
-        """Find the best reconstruction of a signal w.r.t. a reference.
+        """Optimise a signal reconstruction against a reference.
 
-        Find the lambda which produces a reconstruction of the
-        input 'strain' closest to the given 'reference', according to a chosen
-        loss function: Match, Overlap, SSIM, or a custom one.
+        Choose the sparse-coding regularisation parameter by minimising a loss
+        between the reconstruction and the reference waveform. The comparison
+        can focus on a selected interval, and the chosen parameter is used to
+        reconstruct the full signal.
 
-        The minimisation is performed by SciPy's 'minimize_scalar', with
-        options specified through `kwargs_minimize`.
-
-        PARAMETERS
+        Parameters
         ----------
-        strain: ndarray
-            Input strain to be reconstructed (and optimized).
+        strain : ndarray of shape (n_samples,)
+            Signal to reconstruct.
+        reference : ndarray of shape (n_samples,)
+            Reference signal to compare with the reconstruction.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        limits : sequence of int, optional
+            Slice arguments for the interval on which to minimise the loss.
+            Typically a start and exclusive stop. By default, use the whole
+            signal.
+        loss_func : {'match', 'overlap', 'ssim'} or callable, optional
+            Loss to minimise. The built-in losses are
+            :func:`~clawdia.estimators.imatch` (default),
+            :func:`~clawdia.estimators.doverlap`, and
+            :func:`~clawdia.estimators.dssim`, respectively. A custom function
+            accepts the reconstruction and reference, in that order, and
+            returns a distance-like value with zero as the best score and
+            one as the worst.
+        normed : bool, optional
+            If True (default), scale nonzero reconstructions by their peak
+            absolute amplitude before comparison and on return.
+        kwargs_minimize : dict, optional
+            Extra arguments for :func:`scipy.optimize.minimize_scalar`.
+            Specify brackets or bounds in base-10 log space. By default,
+            bounded minimisation uses log bounds ``(-2, 1)``, 100 iterations,
+            and an absolute tolerance of 0.04 in log space.
+        kwargs_lasso : dict, optional
+            Extra arguments passed to ``spams.lasso``.
+        verbose : bool, optional
+            If True, print optimisation results and set the optimiser's
+            display level to 3 unless one was supplied.
 
-        reference: ndarray
-            Reference strain which to compare the reconstruction to.
-
-        step: int, optional
-            Separation in samples between each window into which the input
-            strain is split up to be reconstructed by the dictionary. Defaults
-            to 1.
-
-        limits: array-like, optional
-            Indices of limits to where compute the loss between the
-            reconstruction and the reference strain.
-
-        loss_func: str | callable, optional
-            If 'str', can be 'match' (default), 'overlap' or 'ssim'. In both
-            cases, their pseudo-distance is used. Refer to their documentation
-            in 'clawdia.estimators' for more details.
-            If 'callable', it must be a symmetric function of 2 arguments,
-            over whose the 'reference' signal and the denoised signal will be
-            passed. It must return a distance-like score between 0 (best) and
-            1 (worst) to guide the minimisation algorithm.
-
-        normed: bool, optional
-            If True, returns the signal normed to its maximum absolute amplitude.
-
-        kwargs_minimize: dict
-            Passed to SciPy's `minimize_scalar(**kwargs_minimize)`.
-            Bracket or boundary values must be passed as `np.log10(bounds)`.
-
-        kwargs_lasso: dict, optional
-            Passed to Python-Spams' `lasso(**kwargs_lasso)`.
-
-        verbose: bool, optional
-            Set the maximum verbosity (`'disp': 3`) to SciPy's `minimize_scalar`
-            and print info about the minimisation results. False by default.
-
-        RETURNS
+        Returns
         -------
-        rec: ndarray
-            Optimum reconstruction found.
+        rec : ndarray of shape (n_samples,)
+            Full signal reconstructed using the selected parameter.
+        l_opt : float
+            Selected regularisation parameter in linear units.
+        loss : float
+            Loss at the selected parameter, computed on the interval
+            specified by `limits` if given. Includes the penalty if the
+            reconstruction on that interval is all zero.
 
-        l_opt: float
-            Optimum value for lambda.
-
-        loss: float
-            dOverlap `(1 - Overlap)/2` or DSSIM `(1 - SSIM)/2` between the
-            optimized reconstruction and the reference.
-
+        Notes
+        -----
+        :func:`scipy.optimize.minimize_scalar` searches over the base-10
+        logarithm of the regularisation parameter. When the reconstruction on
+        the comparison interval is all zero, the loss is replaced by a penalty
+        that increases with the regularisation parameter. This moves the search
+        away from all-zero reconstructions.
         """
         if kwargs_minimize is None:
             kwargs_minimize = {
@@ -996,7 +994,6 @@ class DictionarySpams:
         best_evaluation = None
 
         def cost_function(l_rec_log):
-            """Function to be minimized."""
             nonlocal best_evaluation
             l_rec = 10 ** l_rec_log  # Opitimizes lambda in log. space!
             rec = self.reconstruct(strain_, l_rec, step=step, normed=normed, **kwargs_lasso)
