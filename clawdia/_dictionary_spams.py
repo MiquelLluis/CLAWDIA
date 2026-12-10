@@ -381,8 +381,7 @@ class DictionarySpams:
         with_code : bool, optional
             If True, also return the sparse coding coefficients.
         **kwargs
-            Extra arguments passed to ``spams.lasso``, with
-            ``return_reg_path=False``.
+            Extra arguments passed to ``spams.lasso``.
 
         Returns
         -------
@@ -460,9 +459,9 @@ class DictionarySpams:
         verbose : bool, optional
             Retained for compatibility. Its value is ignored.
         **kwargs
-            Extra arguments passed to ``spams.lasso``, with
-            ``return_reg_path=False``. Also accepts `normed_windows` to control
-            patch normalisation, as in `reconstruct_minibatch`.
+            Extra arguments passed to ``spams.lasso``. Also accepts
+            `normed_windows` to control patch normalisation, as in
+            `reconstruct_minibatch`.
 
         Returns
         -------
@@ -528,8 +527,7 @@ class DictionarySpams:
         verbose : bool, optional
             If True (default), display a progress bar for full minibatches.
         **kwargs
-            Extra arguments passed to ``spams.lasso``, with
-            ``return_reg_path=False``.
+            Extra arguments passed to ``spams.lasso``.
 
         Returns
         -------
