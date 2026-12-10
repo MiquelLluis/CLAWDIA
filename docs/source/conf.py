@@ -12,7 +12,7 @@ from clawdia import __version__
 
 project = "CLAWDIA"
 author = "Miquel Lluís Llorens Monteagudo"
-copyright = f"2026, {author}"
+copyright = f"2024-2026, {author}"
 version = release = __version__
 
 # -- General configuration ---------------------------------------------------
