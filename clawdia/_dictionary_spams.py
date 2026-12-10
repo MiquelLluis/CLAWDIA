@@ -1,3 +1,5 @@
+"""SPAMS-based sparse dictionary for waveform reconstruction."""
+
 import time
 import warnings
 from copy import deepcopy
@@ -21,11 +23,27 @@ def _train_dl_checked(
     *args: Any,
     **kwargs: Any
 ) -> tuple[NDArray, dict[Any, Any]]:
-    """Call ``spams.trainDL`` and validate its expected return value.
+    """Train with SPAMS and validate the returned dictionary and model.
 
-    SPAMS does not provide sufficiently precise return typing for
-    ``return_model=True``. This boundary check both informs static type
-    analysis and detects unexpected external-library behaviour at runtime.
+    Parameters
+    ----------
+    *args
+        Positional arguments forwarded to ``spams.trainDL``.
+    **kwargs
+        Keyword arguments forwarded to ``spams.trainDL``. Set
+        ``return_model=True`` to request both outputs.
+
+    Returns
+    -------
+    components : ndarray
+        Trained dictionary with atoms stored as columns.
+    model : dict
+        SPAMS training state.
+
+    Raises
+    ------
+    TypeError
+        If SPAMS does not return an array and a model dictionary.
     """
     result = spams.trainDL(*args, **kwargs)
 
@@ -42,51 +60,100 @@ def _train_dl_checked(
 
 
 class DictionarySpams:
-    """SPAMS-based dictionary for signal reconstruction.
+    """Learn a sparse dictionary for waveform reconstruction.
 
-    This class provides an object-oriented implementation of the SDL methods
-    `spams.trainDL` and `spams.lasso` [Spams]_, adjusted for denoising and reconstruction
-    of waveforms.
+    Choose one of two ways to initialise the atoms.
 
-    It extends these core functionalities to arbitrarily long signals and
-    minibatch processing for large datasets. Additionally, the class includes
-    utilities for signal preprocessing, composite denoising strategies (such as
-    iterative reconstruction), and the ability to easily save and load the
-    dictionary state.
+    * **From existing atoms.** Provide `dict_init`. The array determines the
+      atom length and dictionary size.
+    * **From a signal pool.** Provide `signal_pool`, `a_length`, and
+      `d_size` together.
+
+    The dictionary can reconstruct signals of arbitrary length using sliding
+    patches and can process multiple signals in minibatches. Use `train` to
+    learn the atoms.
+
+    Parameters
+    ----------
+    dict_init : ndarray of shape (d_size, a_length), optional
+        C-contiguous array of initial atoms. Required when `signal_pool` is
+        None. If both are supplied, `dict_init` takes precedence.
+    model : dict, optional
+        SPAMS training state containing ``'A'``, ``'B'``, and ``'iter'``.
+        Supply the previous state to resume SPAMS training from it.
+    signal_pool : ndarray, optional
+        C-contiguous signal or batch of signals with one signal per row.
+        Required when `dict_init` is None.
+    d_size : int, optional
+        Number of atoms to initialise. Required when sampling initial atoms
+        from `signal_pool`.
+    a_length : int, optional
+        Atom length in samples. Required when sampling initial atoms from
+        `signal_pool`.
+    wave_pos : array_like of shape (n_signals, 2), optional
+        Start index and exclusive stop index of the region of interest in
+        each signal from `signal_pool`.
+    patch_min : int, optional
+        Minimum number of samples a patch must take from the region in
+        `wave_pos`. The default is 1.
+    l2_normed : bool, optional
+        If True (default), divide each nonzero extracted atom by its L2 norm.
+    allow_allzeros : bool, optional
+        If True, allow all-zero extracted atoms. The default is False.
+    random_state : {None, int, array_like of int, SeedSequence, BitGenerator, Generator}, optional
+        Seed or random state passed to `clawdia.lib.extract_patches`.
+    ignore_completeness : bool, optional
+        If False (default), require strictly more atoms than samples per atom.
+    lambda1 : float, optional
+        Default regularisation parameter for training.
+    batch_size : int, optional
+        Training minibatch size. The default is 64.
+    n_iter : int, optional
+        Default iteration count for training. A negative value specifies the
+        duration in seconds.
+    n_train : int, optional
+        Number of patches used by a previous training run.
+    trained : bool, optional
+        Whether the supplied state represents a trained dictionary. The default
+        is False.
+    mode_traindl : int, optional
+        Sparse-coding mode passed to ``spams.trainDL``. The default is 0.
+    modeD_traindl : int, optional
+        Dictionary constraint mode passed to ``spams.trainDL``. The default is
+        0.
+    mode_lasso : int, optional
+        Sparse-coding mode passed to ``spams.lasso``. The default is 2.
+    identifier : str, optional
+        Label for identifying the dictionary. The default is empty.
 
     Attributes
     ----------
-    dict_init : ndarray
-        Atoms of the initial dictionary. Remains unaltered after training.
-    components : ndarray
-        Atoms of the current (trained) dictionary.
-    model : dict
-        SPAMS' trainDL model components identified with keys 'A', 'B', 'iter'.
-    d_size : int
-        Number of atoms in the dictionary (dictionary size).
-    a_length : int
-        Length of each atom in the dictionary (patch size).
-    lambda1 : float
-        Regularisation parameter for training the dictionary.
+    dict_init : ndarray of shape (n_initial_atoms, a_length)
+        Initial atoms, stored as rows.
+    components : ndarray of shape (n_atoms, a_length)
+        Current atoms, stored as rows.
+    d_size, a_length : int
+        Configured number of atoms and length of each atom, respectively.
+    lambda1 : float or None
+        Regularisation parameter used for training.
     batch_size : int
-        Batch size used in mini-batch training.
-    n_iter : int
-        Number of iterations performed during training.
-    t_train : float
-        Total elapsed training time in seconds (or requested time when
-        `n_iter < 0`).
+        Training minibatch size.
     trained : bool
-        Indicates whether the dictionary has been trained.
-    n_train : int
-        Number of patches used during training.
-    mode_traindl : int
-        Training mode for SPAMS' `trainDL` function.
-    modeD_traindl : int
-        Dictionary mode for SPAMS' `trainDL` function.
-    mode_lasso : int
-        Mode for SPAMS' `lasso` function.
+        Whether the dictionary has been trained.
+    n_iter : int or None
+        Recorded iteration count, or the configured training limit
+        before training.
+    t_train : float or None
+        Elapsed training time in seconds, or the requested duration for
+        time-limited training. None if no time is recorded.
+    n_train : int or None
+        Recorded number of training patches.
     identifier : str
-        Optional identifier or note for distinguishing the dictionary.
+        Dictionary label.
+    model : dict or None
+        SPAMS training state, if available.
+    mode_traindl, modeD_traindl, mode_lasso : int
+        Solver modes passed to SPAMS.
 
     See Also
     --------
@@ -94,18 +161,17 @@ class DictionarySpams:
 
     Notes
     -----
-    CLAWDIA's public arrays use row-oriented atoms and patches. The
-    training and sparse-coding calls transpose those arrays for SPAMS,
-    which expects column-oriented, Fortran-contiguous input [1]_.
+    - CLAWDIA's public arrays use row-oriented atoms and patches. The
+      training and sparse-coding calls transpose those arrays for SPAMS,
+      which expects column-oriented, Fortran-contiguous input [1]_.
 
-    For a discussion of the relationship between training and reconstruction
-    regularisation, see :ref:`regularisation-parameter-coupling`.
+    - For a discussion of the relationship between training and reconstruction
+      regularisation, see :ref:`regularisation-parameter-coupling`.
 
     References
     ----------
     .. [1] SPAMS for Python documentation.
            https://thoth.inrialpes.fr/people/mairal/spams/doc-python/html/
-    
     """
     def __init__(self,
              dict_init=None,
@@ -116,87 +182,6 @@ class DictionarySpams:
              lambda1=None, batch_size=64, n_iter=None, n_train=None,
              trained=False, mode_traindl=0, modeD_traindl=0, mode_lasso=2,
              identifier=''):
-        """Initialise a SPAMS-backed dictionary for sparse reconstruction.
-
-        The dictionary can be initialised in one of two ways:
-
-        1. **Explicit dictionary**: provide `dict_init` as an array of atoms
-           with shape ``(d_size, a_length)``.
-        2. **Random extraction from signals**: provide `signal_pool` together
-           with `a_length` and `d_size`. In this case the initial atoms are
-           sampled from `signal_pool` using
-           :func:`clawdia.lib.extract_patches`.
-
-        If both `dict_init` and `signal_pool` are provided, `dict_init` takes
-        precedence and `signal_pool`-related arguments are ignored.
-
-        CLAWDIA stores dictionary atoms as rows, with shape
-        ``(d_size, a_length)``, in C-contiguous arrays. SPAMS stores atoms as
-        columns, with shape ``(a_length, d_size)``, in Fortran-contiguous arrays.
-        This class handles the conversion internally by transposing the arrays.
-
-        Parameters
-        ----------
-        dict_init : ndarray of shape (d_size, a_length), optional
-            Atoms of the initial dictionary. If `None`, `signal_pool` must be
-            provided.
-        model : dict, optional
-            SPAMS' `trainDL` model components as a dictionary with elements {A,
-            B, iter}. Must be provided if continuing training from a previous
-            state.
-        signal_pool : ndarray of shape (n_signals, n_samples), optional
-            A collection of signals from which atoms are extracted to form the
-            initial dictionary. Ignored if `dict_init` is provided.
-        a_length : int, optional
-            Length of each atom in the dictionary (patch size). Required if
-            `signal_pool` is provided.
-        d_size : int, optional
-            Number of atoms in the dictionary. Required if `signal_pool` is
-            provided.
-        wave_pos : array-like of shape (n_signals, 2), optional
-            Positions of waveforms within `signal_pool` to extract atoms from.
-            If `None`, the entire array is used.
-        patch_min : int, default=1
-            Minimum number of samples for each extracted patch. Ignored if
-            `wave_pos` is `None`.
-        l2_normed : bool, default=True
-            If `True`, normalise extracted atoms to their L2 norm.
-        allow_allzeros : bool, default=False
-            By default, random atoms with all zeros are excluded from the
-            initial dictionary. If `allow_allzeros=True`, they are allowed.
-        random_state : int, optional
-            Seed for random sampling from `signal_pool`.
-        ignore_completeness : bool, optional, default=False
-            If `False`, the dictionary must be overcomplete (`d_size >
-            a_length`).
-        lambda1 : float, optional
-            Regularisation parameter for training.
-        batch_size : int, default=64
-            Batch size used during training.
-        n_iter : int, optional
-            Total number of iterations for training. If `None`, this must be
-            set when calling the `train` method.
-        n_train : int, optional
-            Number of patches used for training. Informational only.
-        trained : bool, default=False
-            Indicates whether the dictionary is already trained.
-        mode_traindl : int, default=0
-            Training mode for SPAMS' `trainDL` function. See SPAMS
-            documentation.
-        modeD_traindl : int, default=0
-            Dictionary mode for SPAMS' `trainDL` function. See SPAMS
-            documentation.
-        mode_lasso : int, default=2
-            Mode for SPAMS' `lasso` function. See SPAMS documentation.
-        identifier : str, optional
-            A note or label for identifying the dictionary.
-
-        Notes
-        -----
-        This method initialises the dictionary but does not train it. Use the
-        `train` method for training.
-
-        """
         self.model = model
         self.dict_init = dict_init
         self.a_length = a_length
@@ -235,48 +220,46 @@ class DictionarySpams:
 
     def train(self, patches, lambda1=None, n_iter=None, warm_start=False,
               verbose=False, threads=-1, **kwargs):
-        """Train the dictionary.
+        """Train the dictionary on fixed-length patches in place.
 
-        Train the dictionary with the given patches.
-
-        This also allows a warm start using the previous components as initial
-        dictionary, but only if the lambda1 parameter is the same. It can be
-        thought of as adding more iterations to the training. Hence, providing
-        different patches is discouraged and untested.
+        A warm start continues from the current atoms and SPAMS training state.
+        To continue a previous training run, provide the same training patches
+        and use the same regularisation parameter.
 
         Parameters
         ----------
-        patches : 2d-array(signals, samples)
-            Training patches.
-
+        patches : ndarray of shape (n_patches, a_length)
+            C-contiguous training patches, with one patch per row. Each
+            patch must have the same length as the dictionary atoms.
         lambda1 : float, optional
-            Regularisation parameter of the learning algorithm.
-            It is not needed if already specified at initialisation.
-
+            Training regularisation parameter. Defaults to the value stored
+            on the dictionary.
         n_iter : int, optional
-            Total number of iterations to perform.
-            If a negative number is provided it will perform the computation
-            during the corresponding number of seconds.
-            For instance `n_iter = -5` trains the dictionary during 5 seconds.
-
-        warm_start : bool
-            If True, use the previous components as initial dictionary.
-            It can be thought of as adding more iterations to the training.
-            Providing different patches is discouraged and untested.
-
+            Number of training iterations. Defaults to the stored count.
+            A negative value specifies a duration in seconds, for example
+            ``-5`` for five seconds.
+        warm_start : bool, optional
+            If True, continue training from the current state. The default
+            is False.
         verbose : bool, optional
-            If True print the iterations (might not be shown in real time).
-
+            If True, enable SPAMS training output.
         threads : int, optional
-            Number of threads to use during training, see [1].
-
+            Number of SPAMS worker threads. The default, -1, uses all
+            available processors.
         **kwargs
-            Passed directly to 'spams.trainDL', see [1].
+            Extra arguments passed to ``spams.trainDL``.
+
+        Raises
+        ------
+        ValueError
+            If a trained dictionary is used without a warm start or if
+            `lambda1` changes during a warm start.
+        TypeError
+            If `lambda1` or `n_iter` is missing both here and on the dictionary.
 
         See Also
         --------
-        clawdia.lib.extract_patches : Useful for generating the training `patches`.
-
+        clawdia.lib.extract_patches : Generate training patches.
         """
         if self.trained:
             if not warm_start:
@@ -371,34 +354,33 @@ class DictionarySpams:
 
         Parameters
         ----------
-        signal : ndarray
-            Sample to be reconstructed.
-
+        signal : ndarray of shape (n_samples,)
+            Signal to reconstruct.
         sc_lambda : float
-            Regularisation parameter of the sparse coding transformation.
-
-        step : int, 1 by default
-            Sample interval between each patch extracted from signal.
-            Determines the number of patches to be extracted. 1 by default.
-
-        normed : boolean, True by default
-            Normalise the result to the maximum absolute value.
-
-        with_code : boolean, False by default.
-            If True, also returns the coefficients array.
-
+            Regularisation parameter for sparse coding.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        normed : bool, optional
+            If True (default), normalise the reconstruction to the peak
+            absolute amplitude of the reconstruction. The normalisation factor
+            is also applied to the reconstruction coefficients.
+        with_code : bool, optional
+            If True, also return the sparse coding coefficients.
         **kwargs
-            Passed directly to the external learning function.
+            Extra arguments passed to ``spams.lasso``, with
+            ``return_reg_path=False``.
 
         Returns
         -------
-        signal_rec : array
+        signal_rec : ndarray of shape (n_samples,)
             Reconstructed signal.
+        code : scipy.sparse.csc_matrix of shape (d_size, n_patches)
+            Sparse coefficients, with one row per atom and one column per
+            patch. Returned only when `with_code` is True.
 
-        code : array(a_length, d_size), optional
-            Transformed data, encoded as a sparse combination of atoms.
-            Returned when 'with_code' is True.
-
+        See Also
+        --------
+        reconstruct_minibatch : Reconstruct multiple signals in minibatches.
         """
         if not isinstance(signal, np.ndarray):
             raise TypeError("'signal' must be a numpy array")
