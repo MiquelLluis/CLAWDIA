@@ -500,11 +500,54 @@ class DictionarySpams:
 
     def reconstruct_minibatch(self, signals, *, sc_lambda, step=1, batchsize=None, normed=True,
                               normed_windows=True, verbose=True, **kwargs):
-        """TODO
+        """Reconstruct signals with sparse coding in minibatches.
 
-        Reconstruct multiple signals, each one as a sparse combination of
-        dictionary atoms. Minibatch version.
+        Apply the same reconstruction as :meth:`reconstruct_batch` to groups
+        of signals. Write each group's reconstruction into a full-sized
+        output array before processing the next group.
 
+        Parameters
+        ----------
+        signals : ndarray of shape (n_signals, n_samples)
+            Signals to reconstruct, with one signal per row.
+        sc_lambda : float
+            Regularisation parameter for sparse coding.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        batchsize : int or None, optional
+            Number of signals per minibatch. If None (default), choose the
+            largest group whose extracted patch array fits within 16 MiB, using
+            at least one signal per group. The estimate includes padding and
+            uses the input dtype.
+        normed : bool, optional
+            If True (default), normalise each nonzero reconstruction by its
+            peak absolute amplitude.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling each signal.
+        verbose : bool, optional
+            If True (default), display a progress bar for full minibatches.
+        **kwargs
+            Extra arguments passed to ``spams.lasso``, with
+            ``return_reg_path=False``.
+
+        Returns
+        -------
+        ndarray of shape (n_signals, n_samples)
+            Reconstructed signals.
+
+        See Also
+        --------
+        reconstruct_batch : Reconstruct all signals in one sparse-coding call.
+
+        Notes
+        -----
+        The input and output arrays cover all signals. Temporary patch arrays
+        and sparse codes cover only the current minibatch. This saves the most
+        memory when `step` is small relative to the atom length. The 16 MiB
+        target applies to the extracted patch array alone. Sparse coding and
+        reconstruction use additional memory. Smaller minibatches also make
+        more calls to SPAMS, so `batchsize` can affect runtime.
         """
         n_signals = signals.shape[0]
         if n_signals == 0:
