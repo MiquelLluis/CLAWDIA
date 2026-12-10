@@ -1093,8 +1093,13 @@ class DictionarySpams:
     def reset(self):
         """Restore the initial atoms and clear the training state.
 
-        Keep the current lambda and iteration count as defaults for the next
-        call to :meth:`train`.
+        The current regularisation parameter and iteration count remain
+        available as defaults for the next call to `train`.
+
+        Raises
+        ------
+        RuntimeError
+            If the initial atoms are unavailable.
         """
         if self.dict_init is None:
             raise RuntimeError("the initial dictionary is not available")
