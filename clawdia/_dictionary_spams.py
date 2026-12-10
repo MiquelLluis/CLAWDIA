@@ -434,8 +434,7 @@ class DictionarySpams:
 
         return reconstructions
 
-    def reconstruct_batch(self, signals, sc_lambda, out=None, step=1, normed=True,
-                          verbose=True, **kwargs):
+    def reconstruct_batch(self, signals, sc_lambda, out=None, step=1, normed=True, **kwargs):
         """Reconstruct a batch of signals in a single sparse-coding call.
 
         Reassemble each signal by averaging its overlapping reconstructed
@@ -456,8 +455,6 @@ class DictionarySpams:
         normed : bool, optional
             If True (default), normalise each nonzero reconstruction by its
             peak absolute amplitude.
-        verbose : bool, optional
-            Retained for compatibility. Its value is ignored.
         **kwargs
             Extra arguments passed to ``spams.lasso``. Also accepts
             `normed_windows` to control patch normalisation, as in
