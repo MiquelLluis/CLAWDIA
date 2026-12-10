@@ -494,8 +494,9 @@ class DictionarySpams:
 
         return out
 
-    def reconstruct_minibatch(self, signals, *, sc_lambda, step=1, batchsize=None, normed=True,
-                              normed_windows=True, verbose=True, **kwargs):
+    def reconstruct_minibatch(self,
+            signals, *, sc_lambda, step=1, batchsize=None, normed=True,
+            normed_windows=True, verbose=True, **kwargs):
         """Reconstruct signals with sparse coding in minibatches.
 
         Apply the same reconstruction as :meth:`reconstruct_batch` to groups
@@ -748,8 +749,8 @@ class DictionarySpams:
 
         Parameters
         ----------
-        signals : ndarray
-            Input signals to be reconstructed, with each signal along the first dimension.
+        signals : ndarray of shape (n_samples,) or (n_signals, n_samples)
+            A single signal or a batch with one signal per row.
         sc_lambda : float, optional
             Sparsity control parameter for reconstruction.
         step : int, optional
@@ -777,6 +778,8 @@ class DictionarySpams:
             and the number of iterations per signal.
 
         """
+        if signals.ndim == 1:
+            signals = signals[np.newaxis, :]
         kwargs_lasso = {} if kwargs_lasso is None else dict(kwargs_lasso)
         n_signals = signals.shape[0]
 
