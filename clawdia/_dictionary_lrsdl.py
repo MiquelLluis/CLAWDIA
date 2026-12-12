@@ -6,6 +6,12 @@ import numpy as np
 from . import lib
 
 
+def _discard_unused_lrsdl_settings(state):
+    """Drop unused settings added by Dictol or stored in older archives."""
+    state.pop('updateX_iters', None)
+    state.pop('updateD_iters', None)
+
+
 class DictionaryLRSDL(dictol.LRSDL.LRSDL):
     """Interface for the Low-Rank Shared Dictionary Learning class.
 
@@ -85,8 +91,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
            (https://doi.org/10.1109/TIP.2017.2729885)
 
     """
-    def __init__(self, lambd=0.01, lambd2=0.01, eta=0.0001, k=10, k0=5,
-                 updateX_iters=100, updateD_iters=100):
+    def __init__(self, lambd=0.01, lambd2=0.01, eta=0.0001, *, k, k0):
+        super().__init__(lambd=lambd, lambd2=lambd2, eta=eta, k=k, k0=k0)
         r"""Initialise the LRSDL dictionary.
 
         This method sets up the parameters required for training class-specific
@@ -171,8 +177,6 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             f"eta={self.eta}",
             f"k={self.k}",
             f"k0={self.k0}",
-            f"updateX_iters={self.updateX_iters}",
-            f"updateD_iters={self.updateD_iters}"
         ]
         params_str = ", ".join(params)
         state = []

@@ -10,7 +10,7 @@ ease of use.
 """
 import numpy as np
 
-from ._dictionary_lrsdl import DictionaryLRSDL
+from ._dictionary_lrsdl import DictionaryLRSDL, _discard_unused_lrsdl_settings
 from ._dictionary_spams import DictionarySpams
 
 __all__ = ['DictionaryLRSDL', 'DictionarySpams', 'load', 'save']
@@ -31,10 +31,13 @@ def load(file):
 
     # Initialise the correct dictionary instance.
     if 'lambd2' in dico_raw:  # LRSDL
+        _discard_unused_lrsdl_settings(dico_raw)
         dico = DictionaryLRSDL(
-            lambd=dico_raw.pop('lambd'), lambd2=dico_raw.pop('lambd2'), eta=dico_raw.pop('eta'),
-            k=dico_raw.pop('k'), k0=dico_raw.pop('k0'), updateX_iters=dico_raw.pop('updateX_iters'),
-            updateD_iters=dico_raw.pop('updateD_iters')
+            lambd=dico_raw.pop('lambd'),
+            lambd2=dico_raw.pop('lambd2'),
+            k=dico_raw.pop('k'),
+            k0=dico_raw.pop('k0'),
+            eta=dico_raw.pop('eta'),
         )
     
     else:  # SPAMS

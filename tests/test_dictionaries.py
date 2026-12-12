@@ -81,8 +81,6 @@ def lrsdl_model(request):
         eta=0.0002,
         k=1,
         k0=request.param,
-        updateX_iters=2,
-        updateD_iters=2,
     )
 
 
@@ -214,8 +212,12 @@ class TestRoundTrip:
 
     def test_preserves_untrained_lrsdl_state(self, tmp_path, lrsdl_model):
         """Preserve LRSDL parameters before fitting, with and without shared atoms."""
-        restored = _round_trip(lrsdl_model, tmp_path / "lrsdl.npz")
+        destination = tmp_path / "lrsdl.npz"
+        restored = _round_trip(lrsdl_model, destination)
 
+        with np.load(destination) as archive:
+            assert "updateX_iters" not in archive.files
+            assert "updateD_iters" not in archive.files
         assert restored.t_train is None
         for attribute in ("D", "D0", "X", "X0", "Y", "D_range", "Y_range"):
             assert getattr(restored, attribute) is None
@@ -293,8 +295,8 @@ class TestLegacyLoad:
         assert isinstance(model.eta, float)
         assert isinstance(model.k, int)
         assert isinstance(model.k0, int)
-        assert isinstance(model.updateX_iters, int)
-        assert isinstance(model.updateD_iters, int)
+        assert not hasattr(model, "updateX_iters")
+        assert not hasattr(model, "updateD_iters")
         assert isinstance(model.D_range, list)
         assert isinstance(model.Y_range, list)
         assert model.D.shape == (15, 8)
