@@ -324,6 +324,41 @@ class TestRoundTrip:
 
 
 class TestLegacyLoad:
+    def test_loads_untagged_version_2(self, tmp_path, spams_model):
+        destination = tmp_path / "untagged.npz"
+        state = {k: v for k, v in vars(spams_model).items() if v is not None}
+        np.savez(destination, _clawdia_format_version=2, **state)
+        restored = dictionaries.load(destination)
+        _assert_attribute_state_equal(vars(spams_model), vars(restored))
+
+    @pytest.mark.integration
+    def test_converts_pickled_spams_state(self, spams_model, spams_training_patches):
+        """Only explicit pickle can read a version 1 SPAMS model."""
+        spams_model.train(spams_training_patches, verbose=False, threads=1)
+        # Simulate saving and loading archives with an memory file.
+        old = BytesIO()
+        np.savez(old, _clawdia_format_version=1, **vars(spams_model))
+        old.seek(0)
+        with pytest.raises(ValueError, match="allow_pickle=True"):
+            dictionaries.load(old)
+        old.seek(0)
+        restored = dictionaries.load(old, allow_pickle=True)
+        _assert_attribute_state_equal(vars(spams_model), vars(restored))
+
+        converted = BytesIO()
+        restored.save(converted)
+        converted.seek(0)
+        migrated = dictionaries.load(converted)
+        _assert_attribute_state_equal(vars(spams_model), vars(migrated))
+
+    def test_restores_pickled_none_values(self, tmp_path, lrsdl_model):
+        destination = tmp_path / "version-1-lrsdl.npz"
+        np.savez(destination, _clawdia_format_version=1, **vars(lrsdl_model))
+        with pytest.raises(ValueError, match="allow_pickle=True"):
+            dictionaries.load(destination)
+        restored = dictionaries.load(destination, allow_pickle=True)
+        _assert_attribute_state_equal(vars(lrsdl_model), vars(restored))
+
     @pytest.mark.integration
     def test_restores_spams_orientation_and_defaults(
         self, tmp_path, capsys, spams_model, spams_training_patches
@@ -339,7 +374,9 @@ class TestLegacyLoad:
         np.savez(destination, **legacy_state)
         capsys.readouterr()
 
-        restored = dictionaries.load(destination)
+        with pytest.raises(ValueError, match="allow_pickle=True"):
+            dictionaries.load(destination)
+        restored = dictionaries.load(destination, allow_pickle=True)
 
         assert capsys.readouterr().out == ""
         assert isinstance(restored, dictionaries.DictionarySpams)
