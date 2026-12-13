@@ -32,6 +32,9 @@ def load(file):
     # Initialise the correct dictionary instance.
     if 'lambd2' in dico_raw:  # LRSDL
         _discard_unused_lrsdl_settings(dico_raw)
+        if dico_raw['k0'] == 0:
+            # Older archives can contain Dictol's zero placeholder.
+            dico_raw.pop('X0', None)
         dico = DictionaryLRSDL(
             lambd=dico_raw.pop('lambd'),
             lambd2=dico_raw.pop('lambd2'),

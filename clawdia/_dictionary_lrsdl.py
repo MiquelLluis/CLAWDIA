@@ -1,4 +1,5 @@
 import time
+from copy import copy
 
 import dictol.LRSDL
 import numpy as np
@@ -169,6 +170,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         )
 
         self.t_train = None
+        self.training_loss = None
     
     def __str__(self):
         params = [
@@ -186,6 +188,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             state.append(f"Training time: {self.t_train:.2f} sec")
         else:
             state.append("Not trained")
+        if self.training_loss is not None:
+            state.append(f"Training loss: {self.training_loss:.6g}")
         
         # Dictionary and coefficients
         state_attrs = [
@@ -198,6 +202,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             ('D_range', 'D_range')
         ]
         for attr_name, display_name in state_attrs:
+            if self.t_train is not None and self.Y is None and attr_name in ('X', 'X0', 'Y'):
+                continue
             attr = getattr(self, attr_name, None)
             if attr is not None:
                 if isinstance(attr, np.ndarray):
@@ -217,8 +223,9 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         return f"DictionaryLRSDL({params_str})\n  {state_str}"
 
     def fit(self, X, *, y_true, l_atoms, iterations, step=None,
-            threshold=0, random_seed=None, verbose=False, show_after=5):
-        """Train the LRSDL dictionary.
+            threshold=0, random_seed=None, retain_training_data=False,
+            verbose=False, show_after=5):
+        """Fit the dictionary to labelled signal windows in place.
 
         This method trains the dictionary using the provided data and allows
         for several configuration options:
@@ -337,6 +344,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         X_filtered = X_windowed[m_keep]  # (n_filtered, l_atoms)
         y_filtered = y_windowed[m_keep]  # (n_filtered)
+        del X_windowed
 
         if verbose:
             n_keep = np.sum(m_keep)
@@ -371,6 +379,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         random_state = np.random.get_state()
         try:
             np.random.seed(random_seed)
+            self.training_loss = None
             tic = time.perf_counter()
             super().fit(
                 X_filtered.T, y_filtered, iterations=iterations,
@@ -381,6 +390,27 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             np.random.set_state(random_state)
         
         self.t_train = tac - tic
+        self.training_loss = self.loss()
+        if not retain_training_data:
+            self.X = self.X0 = self.Y = None
+        elif self.k0 == 0:
+            # Dictol uses a placeholder for absent shared coefficients.
+            self.X0 = None
+
+    def loss(self):
+        if self.Y is None or self.X is None or (self.k0 and self.X0 is None):
+            if self.training_loss is None:
+                raise RuntimeError("No training data or stored training loss available.")
+            return self.training_loss
+        
+        expected_shape = (self.D.shape[0], self.X.shape[1])
+        if self.Y.shape != expected_shape and self.Y.T.shape == expected_shape:
+            # Some legacy archives store windows as rows. Give Dictol a
+            # transposed view without changing the loaded model.
+            model = copy(self)
+            model.Y = self.Y.T
+            return float(dictol.LRSDL.LRSDL.loss(model))
+        return float(super().loss())
 
     def _predict(self, Y, loss_mat=False):
         """Adapted from DICTOL's LRSDL.predict method."""
@@ -481,5 +511,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         """
         vars_ = vars(self).copy()
+        for name in ('X', 'X0', 'Y'):
+            if vars_[name] is None:
+                del vars_[name]
         vars_['_clawdia_format_version'] = 1
         np.savez(file, **vars_)
