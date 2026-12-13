@@ -7,6 +7,7 @@ import dictol.LRSDL
 import numpy as np
 
 from . import lib
+from ._dictionary_io import save_state
 
 
 def _discard_unused_lrsdl_settings(state):
@@ -464,6 +465,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         The archive includes the final `training_loss` and any training
         matrices retained by `fit`. Discarded matrices are omitted.
 
+        As a safety measure, pickle is disabled in `numpy.savez`.
+
         Parameters
         ----------
         file : str or path-like or file-like
@@ -474,9 +477,4 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         --------
         clawdia.dictionaries.load : Restore the saved dictionary.
         """
-        vars_ = vars(self).copy()
-        for name in ('X', 'X0', 'Y'):
-            if vars_[name] is None:
-                del vars_[name]
-        vars_['_clawdia_format_version'] = 1
-        np.savez(file, **vars_)
+        save_state(file, vars(self), dictionary_type='DictionaryLRSDL')

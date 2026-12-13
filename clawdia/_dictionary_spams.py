@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from tqdm import tqdm
 
 from . import estimators, lib
+from ._dictionary_io import save_state
 
 _RECONSTRUCTION_PATCH_TARGET_BYTES = 16 * 1024**2
 """Memory target for one dense reconstruction patch array.
@@ -1066,6 +1067,11 @@ class DictionarySpams:
     def save(self, file):
         """Save the dictionary state to a NumPy archive.
 
+        Store the SPAMS training state as separate arrays and an iteration
+        count so that training can resume after loading.
+
+        As a safety measure, pickle is disabled in `numpy.savez`.
+
         Parameters
         ----------
         file : str or path-like or file-like
@@ -1076,9 +1082,7 @@ class DictionarySpams:
         --------
         clawdia.dictionaries.load : Restore the saved dictionary.
         """
-        vars_ = vars(self).copy()
-        vars_['_clawdia_format_version'] = 1
-        np.savez(file, **vars_)
+        save_state(file, vars(self), dictionary_type='DictionarySpams')
 
     def copy(self):
         """Create an independent copy of the dictionary.

@@ -10,27 +10,65 @@ ease of use.
 """
 import numpy as np
 
+from ._dictionary_io import load_state
 from ._dictionary_lrsdl import DictionaryLRSDL, _discard_unused_lrsdl_settings
 from ._dictionary_spams import DictionarySpams
 
 __all__ = ['DictionaryLRSDL', 'DictionarySpams', 'load', 'save']
 
 
-def load(file):
-    """Load a saved CLAWDIA dictionary and restore its public state."""
-    with np.load(file, allow_pickle=True) as archive:
-        dico_raw = {
-            key: value.item()
-            if isinstance(value, np.ndarray) and value.ndim == 0
-            else value
-            for key, value in archive.items()
-        }
+def load(file, *, allow_pickle=False):
+    """Load a saved dictionary and restore its state.
 
-    format_version = dico_raw.pop('_clawdia_format_version', None)
-    is_legacy = format_version is None
+    Parameters
+    ----------
+    file : str or path-like or file-like
+        Path to a saved ``.npz`` archive, or a binary file object.
+    allow_pickle : bool, optional
+        Allow loading pickled objects from older archives that used it. The
+        default is False. Dictionaries saved in format version 2 do not require
+        pickle.
 
-    # Initialise the correct dictionary instance.
-    if 'lambd2' in dico_raw:  # LRSDL
+    Returns
+    -------
+    DictionaryLRSDL or DictionarySpams
+        Dictionary with its stored attributes restored.
+
+    Raises
+    ------
+    ValueError
+        If the dictionary type is unknown or the archive contains pickled
+        objects and `allow_pickle` is False.
+
+    See Also
+    --------
+    save : Save a dictionary to an archive.
+
+    Notes
+    -----
+    For older archives without an explicit dictionary type, including those
+    from before version 0.4, infer it from the stored attributes.
+
+    For LRSDL dictionaries, restore any saved training matrices and the final
+    `training_loss`. Each missing attribute defaults to None.
+
+    .. warning::
+
+       Unpickling can execute arbitrary code. Set ``allow_pickle=True`` only
+       for archives from a trusted source. To convert an older archive, load it
+       once and use :func:`save` to write a new file.
+    """
+    dico_raw, is_legacy = load_state(file, allow_pickle=allow_pickle)
+
+    if '_dictionary_type' in dico_raw:
+        dictionary_type = dico_raw.pop('_dictionary_type')
+        if not isinstance(dictionary_type, str):
+            raise ValueError("The stored dictionary type must be a string.")
+    else:
+        # Older archives predate the explicit type field.
+        dictionary_type = 'DictionaryLRSDL' if 'lambd2' in dico_raw else 'DictionarySpams'
+
+    if dictionary_type == 'DictionaryLRSDL':
         _discard_unused_lrsdl_settings(dico_raw)
         if dico_raw['k0'] == 0:
             # Older archives can contain Dictol's zero placeholder.
@@ -43,7 +81,7 @@ def load(file):
             eta=dico_raw.pop('eta'),
         )
     
-    else:  # SPAMS
+    elif dictionary_type == 'DictionarySpams':
         dict_init = dico_raw.pop('dict_init')
         
         # For backwards compatibility with versions previous to v0.4,
@@ -53,7 +91,8 @@ def load(file):
         
         # A saved dictionary can have been initialised with ignore_completeness=True.
         dico = DictionarySpams(dict_init=dict_init, ignore_completeness=True)
-
+    else:
+        raise ValueError(f"Unknown dictionary type {dictionary_type!r}.")
 
     # Restore the state of the dictionary
     for key, value in dico_raw.items():
@@ -80,5 +119,32 @@ def load(file):
 
 
 def save(file, dico):
-    """Same as using the dictionary's save method."""
+    """Save a dictionary to a NumPy archive.
+
+    The archive records its format version in ``_format_version``, the
+    dictionary type in ``_dictionary_type`` and the version of CLAWDIA used to
+    save it in ``_clawdia_version``.
+
+    For LRSDL dictionaries, it also includes the final training loss and any
+    training matrices retained during fitting.
+
+    As a safety measure, pickle is disabled in `numpy.savez`.
+
+    Parameters
+    ----------
+    file : str or path-like or file-like
+        Destination path or writable binary file object. For paths,
+        `numpy.savez` appends the ``.npz`` suffix if needed.
+    dico : DictionaryLRSDL or DictionarySpams
+        Dictionary to save.
+
+    Raises
+    ------
+    ValueError
+        If a stored attribute requires pickling.
+
+    See Also
+    --------
+    load : Restore a dictionary from an archive.
+    """
     dico.save(file)
