@@ -219,12 +219,14 @@ class TestRoundTrip:
             assert "updateX_iters" not in archive.files
             assert "updateD_iters" not in archive.files
         assert restored.t_train is None
+        assert restored.training_loss is None
         for attribute in ("D", "D0", "X", "X0", "Y", "D_range", "Y_range"):
             assert getattr(restored, attribute) is None
 
 
     @pytest.mark.integration
-    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, lrsdl_model):
+    @pytest.mark.parametrize("retain", [False, True])
+    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, lrsdl_model, retain):
         """Preserve fitted LRSDL state and predictions for both dictionary forms."""
         signals = np.array(
             [
@@ -242,12 +244,20 @@ class TestRoundTrip:
             iterations=1,
             step=2,
             random_seed=7,
+            retain_training_data=retain,
         )
         predictions, losses = lrsdl_model.predict(signals, with_losses=True)
 
-        restored = _round_trip(lrsdl_model, tmp_path / "lrsdl-trained.npz")
+        destination = tmp_path / "lrsdl-trained.npz"
+        restored = _round_trip(lrsdl_model, destination)
+        with np.load(destination) as archive:
+            assert ("Y" in archive.files) == retain
+            assert ("X" in archive.files) == retain
+            assert ("X0" in archive.files) == (retain and lrsdl_model.k0 > 0)
+            assert archive["training_loss"].item() == lrsdl_model.training_loss
         restored_predictions, restored_losses = restored.predict(signals, with_losses=True)
 
+        assert restored.loss() == restored.training_loss == lrsdl_model.training_loss
         assert restored.t_train > 0
         assert isinstance(restored.D_range, list)
         assert isinstance(restored.Y_range, list)
@@ -290,6 +300,7 @@ class TestLegacyLoad:
 
         assert capsys.readouterr().out == ""
         assert isinstance(model, dictionaries.DictionaryLRSDL)
+        assert model.training_loss is None
         assert isinstance(model.lambd, float)
         assert isinstance(model.lambd2, float)
         assert isinstance(model.eta, float)
@@ -304,6 +315,9 @@ class TestLegacyLoad:
 
         # The loader restores this archive's training observations as rows.
         # Y_range gives the first observation of each class in label order.
+        windows = model.Y
+        assert np.isfinite(model.loss())
+        assert model.Y is windows
         samples = model.Y[model.Y_range[:-1]]
         predictions, losses = model.predict(samples, with_losses=True)
         np.testing.assert_array_equal(predictions, [1, 2])

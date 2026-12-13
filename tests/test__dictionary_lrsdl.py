@@ -66,6 +66,38 @@ def small_training_data():
 
 
 class TestFit:
+    @pytest.mark.parametrize("k0", [0, 1])
+    def test_retention_preserves_loss_and_predictions(self, small_training_data, k0):
+        signals, labels = small_training_data
+        model = DictionaryLRSDL(k=1, k0=k0)
+        options = {"y_true": labels, "l_atoms": 2, "iterations": 2, "random_seed": 7}
+        assert model.training_loss is None
+        with pytest.raises(RuntimeError, match="training loss"):
+            model.loss()
+
+        model.fit(signals, **options, retain_training_data=True)
+        assert model.Y.shape == (2, 12)
+        assert model.X.shape == (2, 12)
+        if k0:
+            assert model.X0.shape == (k0, 12)
+        else:
+            assert model.X0 is None
+        expected_loss = LRSDL.loss(model)
+        assert np.isfinite(expected_loss)
+        assert model.training_loss == model.loss() == expected_loss
+        expected = model.predict(signals, with_losses=True)
+
+        # A new fit uses its own retention policy and replaces the previous loss.
+        model.lambd *= 2
+        assert model.loss() == LRSDL.loss(model) != model.training_loss
+        model.lambd /= 2
+        model.fit(signals, **options, verbose=True)
+        assert model.X is model.X0 is model.Y is None
+        assert model.loss() == model.training_loss == expected_loss
+        actual = model.predict(signals, with_losses=True)
+        np.testing.assert_array_equal(actual[0], expected[0])
+        np.testing.assert_array_equal(actual[1], expected[1])
+
     @pytest.mark.parametrize(
         "labels, error, message",
         [
@@ -113,6 +145,7 @@ class TestFit:
             iterations=1,
             step=1,
             random_seed=7,
+            retain_training_data=True,
         )
 
         # The class-1 signal starts second but its overlapping windows come first.
@@ -138,6 +171,7 @@ class TestFit:
             step=2,
             threshold=0.5,
             random_seed=3,
+            retain_training_data=True,
         )
         # The signals' cutoffs are 50 and 10 respectively.
         expected = [[100, 0], [51, 0], [0, 20], [0, 12], [0, 11]]
