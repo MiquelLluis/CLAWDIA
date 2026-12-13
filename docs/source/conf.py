@@ -37,6 +37,7 @@ numpydoc_class_members_toctree = False
 numpydoc_show_inherited_class_members = False
 
 intersphinx_mapping = {
+    "matplotlib": ("https://matplotlib.org/stable/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/", None),
 }

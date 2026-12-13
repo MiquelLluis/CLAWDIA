@@ -1,14 +1,5 @@
-"""Ad-hoc plotting functions for visualising results.
+"""Plot confusion matrices and sparse dictionary atoms."""
 
-This module includes a variety of plotting utilities designed to help visualise 
-and interpret results during the development and debugging of the CLAWDIA
-pipeline. 
-
-While not essential for CLAWDIA's core processing, these functions are useful
-for presenting and analyzing outcomes, such as confusion matrices, dictionary
-atoms, and spectrograms.
-
-"""
 import itertools as it
 from colorsys import hls_to_rgb, rgb_to_hls
 
@@ -21,62 +12,63 @@ from . import lib
 
 def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None,
                    cmap="PaleBlues", **kwargs):
-    r"""Plot a confusion matrix.
+    """Plot a confusion matrix annotated with counts, percentages or both.
 
-    Plot a pre-computed confusion matrix `cmat`.
-    Rows must contain true values, and columns predicted values. For example,
-    in a binary classification case:
+    Cell colours show the fraction of samples in each true class assigned
+    to each predicted class. Rows with no samples are displayed as zeros.
+
+    Parameters
+    ----------
+    cmat : array_like of shape (n_classes, n_classes)
+        Confusion matrix of non-negative counts. Rows are true classes and
+        columns are predicted classes.
+    ax : matplotlib.axes.Axes, optional
+        Axes on which to plot. By default, create a figure and axes.
+    labels : sequence of str, optional
+        Class labels in matrix order. By default, use integer indices starting
+        at zero.
+    mode : {'both', 'absolute', 'percent'}, optional
+        Show counts (``'absolute'``), integer row-wise percentages
+        (``'percent'``) or both (default). This only affects the annotations.
+    vmin, vmax : float, optional
+        Lower and upper colour scale limits, expressed as fractions even
+        when displaying percentages. Set ``vmin=0`` and ``vmax=1`` for the
+        full range. By default, Matplotlib uses the minimum and maximum
+        fractions in the matrix.
+    cmap : str or matplotlib.colors.Colormap, optional
+        Matplotlib colormap name or instance. The default,
+        ``'PaleBlues'``, is a lightened and desaturated version of Matplotlib's
+        ``'Blues'``.
+    **kwargs
+        Extra arguments to :func:`matplotlib.pyplot.subplots` when creating
+        a figure. Ignored if `ax` is supplied.
+
+    Returns
+    -------
+    matplotlib.figure.Figure or None
+        New figure, or None if `ax` was supplied.
+
+    See Also
+    --------
+    clawdia.lib.confusion_percent_int : Round percentages for annotations.
+
+    Notes
+    -----
+    For binary classification with the first class (C1) treated as
+    positive, the matrix entries are arranged as follows.
 
     +---------+---------+---------+
-    |  T \ P  | Pred C1 | Pred C2 |
+    |         | Pred C1 | Pred C2 |
     +=========+=========+=========+
     | True C1 | TP      | FN      |
     +---------+---------+---------+
     | True C2 | FP      | TN      |
     +---------+---------+---------+
 
-    Where:
-
-    - **TP** (True Positives): Correctly predicted Class 1.
-    - **FN** (False Negatives): Class 1 incorrectly predicted as Class 2.
-    - **FP** (False Positives): Class 2 incorrectly predicted as Class 1.
-    - **TN** (True Negatives): Correctly predicted Class 2.
-
-    Parameters
-    ----------
-    cmat : array-like of shape (n_classes, n_classes)
-        The confusion matrix to plot.
-    
-    ax : matplotlib.axes.Axes, optional
-        The axes on which to plot the matrix. If not given, a new figure and axes
-        are created.
-    
-    labels : list of str, optional
-        The labels for the classes. If not given, the integers from 0 to
-        `n_classes-1` are used.
-    
-    mode : {'absolute', 'percent', 'both'}
-        The format of the annotations: absolute numbers, percentages, or both.
-        Defaults to 'both'.
-    
-    vmin : float, optional
-        The minimum value of the color scale.
-    
-    vmax : float, optional
-        The maximum value of the color scale.
-
-    cmap : Function (matplotlib's Colormap equivalent) | str
-        Defaults to "PaleBlue", a custom modification of Matplotlib's "Blues".
-    
-    **kwargs
-        Additional keyword arguments are passed to `matplotlib.pyplot.subplots`.
-
-    Returns
-    -------
-    fig : matplotlib.figure.Figure or None
-        The figure containing the plot, or None if `ax` was given.
-
+    TP and TN denote true positives and true negatives. FP and FN denote
+    false positives and false negatives.
     """
+    cmat = np.asarray(cmat)
     with np.errstate(divide='ignore', invalid='ignore'):
         cmat_perc = np.nan_to_num(cmat / np.sum(cmat, axis=1, keepdims=True))
         cmat_perc_rounded = lib.confusion_percent_int(cmat)

@@ -31,6 +31,16 @@ def test_plot_confusion_annotations_and_zero_rows(mode, expected):
     plt.close(figure)
 
 
+def test_plot_confusion_colours_use_fractions_for_nested_lists():
+    figure = plot_confusion(
+        [[2, 1], [0, 0]], mode="absolute", vmin=0, vmax=1, cmap=plt.cm.Blues
+    )
+    image = figure.axes[0].images[0]
+    np.testing.assert_allclose(image.get_array(), [[2 / 3, 1 / 3], [0, 0]])
+    assert image.get_clim() == (0, 1)
+    plt.close(figure)
+
+
 def test_plot_confusion_uses_supplied_axes():
     figure, axes = plt.subplots()
     returned = plot_confusion(np.eye(2, dtype=int), ax=axes)
