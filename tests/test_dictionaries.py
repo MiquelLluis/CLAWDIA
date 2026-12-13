@@ -1,8 +1,10 @@
 import copy
+from io import BytesIO
 
 import numpy as np
 import pytest
 
+import clawdia
 from clawdia import dictionaries
 
 
@@ -149,6 +151,15 @@ def _round_trip(model, destination):
     dictionaries.save(destination, model)
     _assert_attribute_state_equal(before_save, vars(model))
 
+    # NumPy checks for pickled objects only when each member is read.
+    with np.load(destination, allow_pickle=False) as archive:
+        assert archive["_format_version"].item() == 2
+        assert archive["_clawdia_version"].item() == clawdia.__version__
+        assert "_clawdia_format_version" not in archive.files
+        assert archive["_dictionary_type"].item() == type(model).__name__
+        assert "allow_pickle" not in archive.files
+        assert all(not value.dtype.hasobject for value in archive.values())
+
     restored = dictionaries.load(destination)
     assert type(restored) is type(model)
     _assert_attribute_state_equal(vars(model), vars(restored))
@@ -156,6 +167,51 @@ def _round_trip(model, destination):
 
 
 class TestRoundTrip:
+    def test_explicit_type_takes_precedence_over_attributes(self, tmp_path, spams_model):
+        # Older archives use the presence of lambd2 to identify LRSDL.
+        # The attribute `lambd2` should not exist in a SPAMS model, and
+        # therefore be ignored.
+        spams_model.lambd2 = 0.1
+        _round_trip(spams_model, tmp_path / "spams.npz")
+
+    def test_rejects_unknown_dictionary_type(self, tmp_path, spams_model):
+        destination = tmp_path / "unknown.npz"
+        np.savez(
+            destination,
+            _format_version=2,
+            _dictionary_type="UnknownModel",
+            dict_init=spams_model.dict_init,
+        )
+        with pytest.raises(ValueError, match="Unknown dictionary type.*UnknownModel"):
+            dictionaries.load(destination)
+
+    def test_rejects_object_arrays_before_overwriting(self, tmp_path, spams_model):
+        """Verify that rejecting an object array leaves the existing archive intact."""
+        destination = tmp_path / "existing.npz"
+        spams_model.save(destination)
+        spams_model.extra = np.array([None], dtype=object)
+        with pytest.raises(ValueError, match="extra"):
+            spams_model.save(destination)
+        assert dictionaries.load(destination).identifier == spams_model.identifier
+
+    def test_rejects_invalid_pickle_flag(self, tmp_path, spams_model):
+        destination = tmp_path / "spams.npz"
+        spams_model.save(destination)
+        with pytest.raises(TypeError, match="allow_pickle"):
+            # For those with tired eyes: "False" != False
+            dictionaries.load(destination, allow_pickle="False")
+
+    def test_rejects_incomplete_solver_state(self, tmp_path, spams_model):
+        destination = tmp_path / "incomplete.npz"
+        np.savez(
+            destination,
+            _format_version=2,
+            dict_init=spams_model.dict_init,
+            model_iter=2,
+        )
+        with pytest.raises(ValueError, match="Incomplete SPAMS"):
+            dictionaries.load(destination)
+
     @pytest.mark.parametrize(
         "spams_model",
         [
