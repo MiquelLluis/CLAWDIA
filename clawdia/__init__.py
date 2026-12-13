@@ -1,4 +1,5 @@
-"""
+"""Analyse gravitational-wave signals with sparse dictionaries.
+
 CLAWDIA (Comprehensive Library for the Analysis of Waves via Dictionary-based
 Algorithms) is an open-source Python framework for applying sparse dictionary
 learning (SDL) to gravitational-wave (GW) data analysis.
@@ -6,53 +7,41 @@ learning (SDL) to gravitational-wave (GW) data analysis.
 The framework systematises previously isolated SDL workflows into a unified,
 modular environment with a consistent, NumPy-style API. The current release
 focuses on time-domain denoising and classification under realistic detector
-noise. Denoising is implemented through several LASSO-regularised sparse
-reconstruction strategies (including simple sliding-window, margin-constrained,
-iterative-residual, and reference-guided methods) built on top of the SPAMS
-LASSO solver. Classification is provided by a dedicated dictionary model based
-on Low-Rank Shared Dictionary Learning (LRSDL), tailored to fixed-length GW
-signals. All dictionaries are exposed as Python classes that handle training,
-reconstruction, and prediction, and can be used independently or combined in
-custom workflows.
+noise. The SPAMS-based dictionary provides LASSO-regularised reconstruction
+through sliding windows, margin constraints, iterative residual subtraction,
+and reference-guided optimisation. The Low-Rank Shared Dictionary Learning
+(LRSDL) model classifies fixed-length GW signal windows. The dictionary classes
+support training and can be used independently or combined in custom workflows.
+A lightweight example pipeline chains together sparse denoising, normalisation,
+and LRSDL classification for data with a low signal-to-noise ratio.
 
-A lightweight classification pipeline is included as a reference implementation.
-It chains together preprocessing (via GWADAMA), sparse denoising, and an LRSDL
-classifier to perform supervised classification in low signal-to-noise ratio
-conditions. The pipeline is not the architectural centre of the framework but a
-convenient example of how individual components can be assembled into a
-reproducible SDL-based workflow.
+CLAWDIA aims to be a general-purpose, community-driven library for sparse
+modelling in GW data analysis. It seeks to capture GW morphology in robust,
+physically interpretable representations, even when training data are scarce
+or classes are imbalanced.
 
-Beyond these specific methods, CLAWDIA is intended as a general-purpose,
-community-driven library for sparse modelling in GW data analysis. Its design
-targets scarce-data regimes, class imbalance, and interpretability, aiming to
-provide robust, physically meaningful representations of GW morphology. The
-framework is designed to remain extensible: future releases are planned to
-include additional SDL-based classifiers, patch-based models for variable-length
-signals, frequency- or band-targeted dictionaries, adaptive and multi-detector
-setups, and support for further tasks such as detection, parameter estimation,
-regression, and controlled data generation. Optimisation tools, curriculum-like
-training schemes, and more efficient back-ends (including compiled extensions)
-are also foreseen.
+Planned extensions include additional SDL-based classifiers, patch-based models
+for variable-length signals, and physics-informed dictionaries. Further plans
+include support for adaptive and multi-detector setups, new training schemes
+and optimisation tools, and applications to detection, parameter estimation,
+and regression. A longer-term goal is to implement numerical solvers for
+sparse coding and dictionary learning directly in CLAWDIA so they can be
+configured and optimised for GW data analysis.
 
-CLAWDIA was developed as part of the PhD thesis:
+CLAWDIA was developed as part of the PhD thesis [1]_. Please cite the framework
+paper [2]_ when using the software in academic work. The paper presents
+examples using real and simulated GW data.
 
-    M. Llorens-Monteagudo, 2025,
-    "Gravitational-wave signal denoising, reconstruction and classification via
-    Sparse Dictionary Learning",
-    PhD thesis, Universitat de València, Spain.
-    Publicly available at https://hdl.handle.net/10550/110046
-
-Users of clawdia are kindly requested to cite the corresponding framework paper
-when using the software in academic work:
-
-    M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2026,
-    "CLAWDIA: a dictionary learning framework for gravitational-wave data
-    analysis",
-    Machine Learning: Science and Technology 7(4), 045014.
-    Open access at https://doi.org/10.1088/2632-2153/ae7e3a
-
-The published article is the primary reference for clawdia and provides further
-details and examples using real and simulated GW data.
+References
+----------
+.. [1] M. Llorens-Monteagudo, 2025, "Gravitational-wave signal denoising,
+       reconstruction and classification via Sparse Dictionary Learning", PhD
+       thesis, Universitat de València, Spain.
+       https://hdl.handle.net/10550/110046
+.. [2] M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font, 2026,
+       "CLAWDIA: a dictionary learning framework for gravitational-wave data
+       analysis", Machine Learning: Science and Technology 7(4), 045014.
+       https://doi.org/10.1088/2632-2153/ae7e3a
 """
 
 from . import dictionaries, estimators, lib, pipeline
