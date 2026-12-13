@@ -146,41 +146,46 @@ def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None
         return None
 
 
-def plot_dictionary(array, c=None, ylim=None, **plot_kw):
-    """Plot atoms from a dictionary in a squared matrix.
-    
+def plot_dictionary(atoms, c=None, ylim=None, **plot_kw):
+    """Plot dictionary atoms in a square grid.
+
     Parameters
     ----------
-    array : 2d-array
-        Dictionary matrix with shape (a, l).
-    
+    atoms : array_like of shape (n_atoms, atom_length)
+        Dictionary matrix with one atom per row.
     c : int, optional
-        Number of atoms at each side of the squared matrix of plots; the total
-        number of plotted atoms will be `c ** 2`.
-        If not given, it is computed as `int(np.sqrt(a))`.
-    
-    **plot_kw : optional
-        Passed to pyplot.subplots().
-    
+        Number of rows and columns. Plot the first ``c ** 2`` atoms. Must
+        satisfy ``1 <= c <= floor(sqrt(n_atoms))``. The default is
+        ``floor(sqrt(n_atoms))``.
+    ylim : tuple of (float, float), optional
+        Lower and upper limits for the vertical axis of every subplot. By
+        default, autoscale each subplot.
+    **plot_kw
+        Extra arguments to :func:`matplotlib.pyplot.subplots`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        Figure containing the plotted atoms.
     """
-    array = np.asarray(array)
-    if array.ndim != 2 or array.shape[0] == 0:
+    atoms = np.asarray(atoms)
+    if atoms.ndim != 2 or atoms.shape[0] == 0:
         raise ValueError("'array' must be a non-empty 2d-array")
     if c is None:
-        c = int(np.sqrt(array.shape[0]))
+        c = int(np.sqrt(atoms.shape[0]))
     if isinstance(c, (bool, np.bool_)) or not isinstance(c, (int, np.integer)):
         raise TypeError("'c' must be an integer")
     if c <= 0:
         raise ValueError("'c' must be positive")
-    if c ** 2 > array.shape[0]:
-        raise ValueError("'array' does not contain enough atoms for the requested grid")
+    if c ** 2 > atoms.shape[0]:
+        raise ValueError("there are not enough atoms for the requested grid")
 
     fig, axs = plt.subplots(ncols=c, nrows=c, **plot_kw)
     if c == 1:
         axs = np.asarray(axs).reshape(1, 1)
     for i in range(c**2):
         ax = axs[i//c,i%c]
-        ax.plot(array[i], lw=1)
+        ax.plot(atoms[i], lw=1)
         ax.set_ylim(ylim)
         ax.axis('off')
     fig.tight_layout()
@@ -190,22 +195,21 @@ def plot_dictionary(array, c=None, ylim=None, **plot_kw):
 
 
 def _desaturate_cmap(cmap, *, desaturation_factor, brightness_boost):
-    """
-    Desaturate and brighten a colormap.
+    """Reduce saturation and increase lightness in a colormap.
 
     Parameters
     ----------
     cmap : matplotlib.colors.Colormap
-        The original colormap to modify.
+        Colormap to sample.
     desaturation_factor : float
-        The factor by which to reduce the saturation (0 = grayscale, 1 = no change).
+        Saturation multiplier between 0 (grayscale) and 1 (unchanged).
     brightness_boost : float
-        The amount to increase the brightness (lightness) (0 = no change).
+        Fraction of the remaining lightness to add. Use 0 for no change.
 
     Returns
     -------
-    LinearSegmentedColormap
-        The modified colormap with reduced saturation and increased brightness.
+    matplotlib.colors.LinearSegmentedColormap
+        Modified colormap with the original alpha values.
     """
     colors = cmap(np.linspace(0, 1, 256))  # Extract RGB colors
     modified_colors = []
