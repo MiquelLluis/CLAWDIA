@@ -1,3 +1,5 @@
+"""Low-rank shared dictionaries for signal classification."""
+
 import time
 from copy import copy
 
@@ -14,161 +16,84 @@ def _discard_unused_lrsdl_settings(state):
 
 
 class DictionaryLRSDL(dictol.LRSDL.LRSDL):
-    """Interface for the Low-Rank Shared Dictionary Learning class.
+    r"""Learn class-specific and shared dictionaries for classification.
 
-    Unlike DictionarySpams, ``D`` and ``D0`` retain Dictol's column-atom layout,
-    with shape ``(atom_length, number_of_atoms)``, because this class inherits
-    its training implementation. This axis convention does not imply Fortran
-    memory order; Dictol does not require Fortran-contiguous inputs.
+    The model uses Low-Rank Shared Dictionary Learning (LRSDL) [1]_.
+
+    Parameters
+    ----------
+    lambd : float, optional
+        Weight of the sparsity penalty :math:`\lambda \|X\|_1`. The
+        default is 0.01.
+    lambd2 : float, optional
+        Weight of the shared-code similarity penalty
+        :math:`(\lambda_2 / 2) \|X^0 - M^0\|^2`, which encourages the
+        shared coefficients to be close to their mean. The default is 0.01.
+    eta : float, optional
+        Weight of the nuclear-norm penalty :math:`\eta \|D^0\|_*`, which
+        promotes low rank in the shared dictionary. The default is 0.0001.
+    k : int
+        Number of atoms for each class.
+    k0 : int
+        Number of shared atoms. Use 0 to train without a shared dictionary.
 
     Attributes
     ----------
-    t_train : float
-        Training time in seconds.
+    lambd, lambd2, eta : float
+        Weights of the sparsity, shared-code similarity, and low-rank
+        penalties, respectively.
+    k, k0 : int
+        Number of atoms per class and number of shared atoms, respectively.
+    t_train : float or None
+        Time spent in Dictol training, in seconds. None before fitting.
+    training_loss : float or None
+        Value of the LRSDL objective at the end of the last fit.
+        None before fitting or if the archive did not record it.
+    num_classes : int
+        Number of classes inferred during fitting.
+    D : ndarray of shape (atom_length, n_classes * k) or None
+        Class-specific atoms, stored as columns grouped by class.
+    D0 : ndarray of shape (atom_length, k0) or None
+        Shared atoms, stored as columns. None if `k0` is zero.
+    X : ndarray of shape (n_classes * k, n_windows) or None
+        Class-specific coefficients of the training windows. None unless
+        training data were retained.
+    X0 : ndarray of shape (k0, n_windows) or None
+        Shared coefficients of the training windows. None if `k0` is zero
+        or training data were discarded.
+    Y : ndarray of shape (atom_length, n_windows) or None
+        Training windows stored as columns grouped by class. None unless
+        training data were retained.
+    D_range : list of int or None
+        Column boundaries of the class blocks in `D`, beginning at zero
+        and ending at the total number of class-specific atoms.
+    Y_range : list of int or None
+        Class boundaries in the training windows, kept even when `Y` is
+        discarded. The list starts at zero and ends at the total number
+        of windows. For example,
+        four windows for class 1 and six for class 2 give ``[0, 4, 10]``.
 
-    lambd : float
-        See self.__init__() for details.
-    
-    lambd2 : float
-        See self.__init__() for details.
-    
-    eta : float
-        See self.__init__() for details.
-    
-    D : ndarray
-        Class-specific dictionary.
-    
-    X : ndarray
-        Class-specific coefficient vector of the training set given when
-        calling self.fit().
-    
-    Y : ndarray
-        Class-specific target vector (the training set) given when calling
-        self.fit().
-    
-    k : int
-        See self.__init__() for details.
-    
-    k0 : int
-        See self.__init__() for details.
-    
-    updateX_iters : int
-        See self.__init__() for details.
-    
-    updateD_iters : int
-        See self.__init__() for details.
-    
-    D_range : list[int]
-        Auxiliar list containing the range of indices of each class in D.
-    
-    D0 : ndarray
-        Shared dictionary.
-    
-    Y_range : list[→nt]
-        Auxiliar list containing the range of indices of each class in Y.
-        Derived directly from 'train_label', equivalent to the 'y_true' labels.
-        Example: given train_label = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1], then
-        Y_range = [0, 4, 6]. The first value is always 0, marking the
-        start of the first class, and the last value is always the number of
-        classes + 1.
-    
-    X0 : ndarray
-        Shared coefficient vector of the training set given when calling
-        self.fit().
-    
-    
+    See Also
+    --------
+    clawdia.dictionaries.DictionarySpams : Reconstruct signals with SPAMS.
+
     Notes
     -----
-    The authors of Dictol didn't provide a seed parameter for the random
-    initialisation of the dictionary. If reproducibility is important, one must
-    set the global numpy's seed before callint ``LRSDL.__init__()``.
-
+    The learned arrays use Dictol's column-atom convention. Training
+    temporarily seeds NumPy's global random generator and restores its
+    previous state afterwards. Pass `random_seed` to `fit` for reproducible
+    initialisation.
 
     References
     ----------
-    .. [1] Vu, T. H.; Monga, V. (2017). *Fast low-rank shared dictionary
-           learning for image classification*, IEEE Transactions on Image
+    .. [1] Vu, T. H. and Monga, V. (2017). Fast low-rank shared dictionary
+           learning for image classification. IEEE Transactions on Image
            Processing, 26(11), 5160–5175.
-           (https://doi.org/10.1109/TIP.2017.2729885)
-
+           https://doi.org/10.1109/TIP.2017.2729885
     """
     def __init__(self, lambd=0.01, lambd2=0.01, eta=0.0001, *, k, k0):
         super().__init__(lambd=lambd, lambd2=lambd2, eta=eta, k=k, k0=k0)
-        r"""Initialise the LRSDL dictionary.
-
-        This method sets up the parameters required for training class-specific
-        and shared dictionaries. These dictionaries are used to represent data
-        with sparsity and low-rank properties, which can be regularized by the
-        parameters defined below.
-
-        Parameters
-        ----------
-        lambd : float
-            Regularisation parameter for the sparsity term:
-
-            .. math::
-
-               \lambda \|X\|_1
-
-            This encourages sparsity in the class-specific dictionary, similar
-            to the LASSO regularisation term.
-
-        lambd2 : float
-            Regularisation parameter for the reconstruction term:
-
-            .. math::
-
-               \frac{\lambda_2}{2} \|X^0 - M^0\|^2
-
-            This ensures that the shared vector (used to select shared atoms)
-            is sparse and close to the mean shared vector, ensuring consistency
-            across all :math:`X^0`.
-
-        eta : float
-            Regularisation parameter for the low-rank term:
-
-            .. math::
-
-               \eta \| D^0 \|_*
-
-            Here, :math:`\|\cdot\|_*` is the `nuclear norm
-            <https://encyclopediaofmath.org/wiki/Nuclear_norm>`_, which
-            enforces the shared dictionary to have low rank.
-
-        k : int
-            Number of class-specific atoms for each class. The total number of
-            atoms in the class-specific dictionary is given by :math:`k \times
-            C`, where :math:`C` is the number of classes.
-
-        k0 : int
-            Total number of shared atoms. A value of :math:`k_0 = 0` indicates
-            that no shared dictionary is used.
-
-        updateX_iters, updateD_iters : int
-            These parameters are passed to the parent class
-            :meth:`LRSDL.__init__`. However, they are suspected to be **dummy
-            parameters** because no usage of them could be found in the
-            original implementation. They are retained here for compatibility
-            but appear to have no functional effect in this class.
-
-        Warnings
-        --------
-        The `updateX_iters` and `updateD_iters` parameters are inherited from the 
-        parent class :class:`LRSDL`, but they appear to be unused in this 
-        implementation. Consider verifying their relevance before relying on them.
-
-        Notes
-        -----
-        - The parameters `lambd`, `lambd2`, and `eta` control the sparsity and
-          low-rank properties of the dictionaries.
-        - Setting ``k0 = 0`` disables the shared dictionary.
-
-        """
-        super().__init__(
-            lambd=lambd, lambd2=lambd2, eta=eta, k=k, k0=k0,
-            updateX_iters=updateX_iters, updateD_iters=updateD_iters
-        )
-
+        _discard_unused_lrsdl_settings(vars(self))
         self.t_train = None
         self.training_loss = None
     
@@ -227,68 +152,62 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             verbose=False, show_after=5):
         """Fit the dictionary to labelled signal windows in place.
 
-        This method trains the dictionary using the provided data and allows
-        for several configuration options:
-        
-        - Split the input data `X` into sliding windows of length `l_atoms`.
-        - Use the entire input as a single window.
-        - Discard training windows whose L2-norm is at or below a specified
-          relative threshold.
-
-        The splitting behavior depends on the `step` parameter. If `step` is
-        `None`, the entire input is treated as a single window. Otherwise,
-        overlapping patches of size `l_atoms` are created with the specified
-        step size.
+        Split each signal into windows of atom length, then discard windows
+        whose L2 norm is at or below the per-signal cutoff. Fit the
+        dictionary to the remaining windows and store the final LRSDL
+        objective in `training_loss`.
 
         Parameters
         ----------
-        X : ndarray of shape (n_samples, n_features)
-            Training samples. The number of features must be equal to or
-            greater than the dictionary's atom size.
-
-        y_true : ndarray of shape (n_samples,)
-            Labels corresponding to the samples in `X`. The length of `y_true`
-            must equal the number of samples in `X`.
-
+        X : array_like of shape (n_signals, n_samples)
+            Batch of training signals, each containing at least `l_atoms`
+            samples.
+        y_true : ndarray of shape (n_signals,)
+            One integer label per signal. Classes must be numbered
+            consecutively starting at 1.
         l_atoms : int
-            Length of the dictionary's atoms.
-
+            Number of samples in each atom and training window.
         iterations : int
-            Number of training iterations.
-
-        step : int, optional
-            The step size for splitting input samples into patches of length
-            `l_atoms`. If not specified, it is set the same (`step = l_atoms`)
-            so that all information abailable is extracted from `X` without any
-            repetition (overlap).
-
+            Number of dictionary-learning iterations.
+        step : int or None, optional
+            Spacing in samples between consecutive windows. By default, use
+            `l_atoms`, which gives non-overlapping windows.
         threshold : float, optional
-            L2-norm threshold (relative to the maximum L2-norm in each strain).
-            Training windows with L2-norm at or below the resulting cutoff are
-            discarded.
-            Default is 0 (only null arrays are discarded).
-
-        random_seed : int, optional
-            Random seed for reproducibility. Default is `None`.
-
+            Fraction of the maximum window L2 norm within each signal.
+            Discard windows at or below that signal's cutoff. The default
+            is 0, which only discards all-zero windows.
+        random_seed : int or None, optional
+            Seed for Dictol's random initialisation.
+        retain_training_data : bool, optional
+            If True, keep the training windows (`Y`) and their coefficients
+            (`X` and, when `k0` is positive, `X0`) for later analysis. By
+            default, set these attributes to None after computing the final
+            loss. Prediction does not require these matrices.
         verbose : bool, optional
-            If True, print verbose output during training. Default is False.
-
+            If True, print training progress.
         show_after : int, optional
-            If `verbose` is True, progress will be displayed every `show_after`
-            iterations. Default is 5.
+            When verbose, report the first iteration and each multiple of this
+            interval. The default is 5.
 
-        Returns
-        -------
-        `None`
-            The method trains the dictionary in place.
+        Raises
+        ------
+        ValueError
+            If too few windows remain after patching and thresholding to fit
+            the configured atoms.
+
+        See Also
+        --------
+        loss : Evaluate the training objective or return its stored value.
+        predict : Classify new signals with the fitted dictionary.
 
         Notes
         -----
-        Per-class sufficiency is now checked on the *effective* number of
-        training windows (after patching and thresholding), not on the raw
-        number of input strains per class.
+        After filtering, there must be at least `k` windows for each class and
+        at least ``n_classes * k + k0`` across all classes.
 
+        Retaining the matrices adds ``l_atoms + n_classes * k + k0``
+        floating-point values per training window to the fitted model
+        and its saved archive. Both modes use these matrices during fitting.
         """
         X = np.asarray(X)
         if X.ndim != 2:
@@ -398,6 +317,22 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             self.X0 = None
 
     def loss(self):
+        """Return the LRSDL training objective.
+
+        Recompute the objective from the current dictionary and coefficients
+        when the training matrices are available. Otherwise, return the final
+        value recorded by `fit`.
+
+        Returns
+        -------
+        float
+            Training objective over all windows used for fitting.
+
+        Raises
+        ------
+        RuntimeError
+            If neither a stored loss nor usable training data are available.
+        """
         if self.Y is None or self.X is None or (self.k0 and self.X0 is None):
             if self.training_loss is None:
                 raise RuntimeError("No training data or stored training loss available.")
@@ -413,7 +348,23 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         return float(super().loss())
 
     def _predict(self, Y, loss_mat=False):
-        """Adapted from DICTOL's LRSDL.predict method."""
+        """Classify windows by minimum sparse-coding loss.
+
+        Parameters
+        ----------
+        Y : ndarray of shape (atom_length, n_windows)
+            Windows to classify.
+        loss_mat : bool, optional
+            If True, also return the class-by-window loss matrix.
+
+        Returns
+        -------
+        pred : ndarray of shape (n_windows,)
+            Predicted labels starting at 1.
+        E : ndarray of shape (n_classes, n_windows)
+            Sparse-coding losses for all classes. Returned only when
+            `loss_mat` is True.
+        """
         N = Y.shape[1]
         E = np.zeros((self.num_classes, N))
         for c in range(self.num_classes):
@@ -432,37 +383,45 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         return (pred, E) if loss_mat else pred
 
     def predict(self, X, *, threshold=0, offset=0, with_losses=False):
-        """Predict the class of each window in X.
+        """Classify signals by minimising the sparse-coding loss.
 
-        The class of a window is the class of the closest codeword to that
-        window in the dictionary.
+        Each signal should match the atom length. For longer signals, only
+        one window of that length, starting at `offset`, is classified.
+        Normalise the input to unit L2 norm, then evaluate each class
+        dictionary together with any shared atoms. The class with the
+        lowest loss wins.
 
         Parameters
         ----------
-        X : 2d-array, shape=(n_signals, n_samples)
-            Input signals, with equal or more samples than the atoms'.
-
+        X : array_like of shape (n_signals, n_samples)
+            Signals with at least the atom length plus `offset` samples.
+            The samples used for classification must have nonzero L2 norm.
         threshold : float, optional
-            Signals with a loss at or above this threshold are assigned the
-            "unknown" class label -1. A threshold of zero disables rejection.
-
+            Assign label -1 to signals whose minimum loss is at or above this
+            threshold. The default of 0 disables rejection.
         offset : int, optional
-            Index i0 at which to crop the input signals X.
-            The i1 will be `offset + l_atoms`. By default 0.
-
+            Start index of the window in each signal. The default is 0.
         with_losses : bool, optional
-            If True, return a tuple with the class predictions and the
-            corresponding losses.
+            If True, also return the minimum loss for each signal.
 
         Returns
         -------
-        y_pred : 1d-array, shape=(n_signals)
-            Class predictions for each input signal.
+        y_pred : ndarray of shape (n_signals,)
+            Predicted labels. Known class labels start at 1.
+        losses : ndarray of shape (n_signals,)
+            Minimum sparse-coding loss for each signal, including rejected
+            signals. Returned only when `with_losses` is True.
 
-        losses : 1d-array, shape=(n_signals), optional
-            Losses of the closest codewords to each input signal.
-            Only returned if with_losses=True.
+        Raises
+        ------
+        RuntimeError
+            If the dictionary has not been fitted.
+        ValueError
+            If the samples used for classification have zero L2 norm.
 
+        See Also
+        --------
+        fit : Learn the class-specific and shared atoms.
         """
         X = np.asarray(X)
         if X.ndim != 2:
@@ -500,15 +459,20 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         return (y_pred, losses) if with_losses else y_pred
 
     def save(self, file: str) -> None:
-        """Save the dictionary to a file.
+        """Save the dictionary state to a NumPy archive.
 
-        Save the dictionary attributes using NumPy's 'np.savez()'.
-        
+        The archive includes the final `training_loss` and any training
+        matrices retained by `fit`. Discarded matrices are omitted.
+
         Parameters
         ----------
-        file : str
-            Path to the file where to save the dictionary.
-        
+        file : str or path-like or file-like
+            Destination path or writable binary file object. For paths,
+            `numpy.savez` appends the ``.npz`` suffix if needed.
+
+        See Also
+        --------
+        clawdia.dictionaries.load : Restore the saved dictionary.
         """
         vars_ = vars(self).copy()
         for name in ('X', 'X0', 'Y'):
