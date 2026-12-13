@@ -2,13 +2,10 @@ clawdia.dictionaries
 ====================
 
 
-.. currentmodule:: clawdia.dictionaries
-
-
 Overview
 --------
 
-This module provides the interface to all SDL-based models available.
+.. automodule:: clawdia.dictionaries
 
 
 Classes

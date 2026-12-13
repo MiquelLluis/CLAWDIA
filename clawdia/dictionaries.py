@@ -1,13 +1,17 @@
-"""Main module for managing all SDL models.
+"""Sparse dictionary models and functions for saving and loading them.
 
-This module serves as the central interface for handling dictionary models 
-included in the CLAWDIA pipeline. It provides classes and functions to load, 
-save, and manage different types of dictionary models used in Sparse Dictionary 
-Learning (SDL). Support is included for both SPAMS-based dictionaries and 
-Low-Rank Sparse Dictionary Learning (LRSDL) models, ensuring compatibility and 
-ease of use.
+The same dictionary learning method can support several tasks. For example,
+:class:`DictionarySpams` provides methods for reconstructing waveforms. To
+build a classifier, you can train a separate dictionary for each class,
+reconstruct a new signal with each dictionary and assign it to the class with
+the smallest reconstruction error.
 
+:class:`DictionaryLRSDL` provides a built-in classifier. It learns
+class-specific atoms and, optionally, shared atoms jointly from labelled
+signals. Its :meth:`~DictionaryLRSDL.predict` method compares the sparse-coding
+losses across classes.
 """
+
 import numpy as np
 
 from ._dictionary_io import load_state
