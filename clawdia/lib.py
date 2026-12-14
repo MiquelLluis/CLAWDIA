@@ -272,63 +272,83 @@ def extract_patches(
     return_norm_coefs: bool = False, allow_allzeros=True,
     allow_padding=False
 ) -> tuple[NDArray, NDArray] | NDArray:
-    """Extract patches from 'signals'.
+    """Extract fixed-length patches from one or more signals.
 
-    TODO
-
-    Note that if randomly selected, it is not prevented to repeat patches.
-
-    PARAMETERS
+    Parameters
     ----------
-    signals: ndarray
-        If 2d-array, must be in C-contiguous order with shape
-        (n_signals, l_signal).
+    signals : array_like of shape (n_samples,) or (n_signals, n_samples)
+        A single signal or a batch with one signal per row.
+    patch_size : int
+        Number of samples in each patch. May exceed the signal length only when
+        `allow_padding` is True.
+    n_patches : int or None, optional
+        Number of patches to extract. By default, extract all eligible patches
+        sequentially, with consecutive starts separated by `step` samples. If
+        fewer patches are requested, sample start positions randomly with
+        replacement.
+    random_state : {None, int, array_like of int, SeedSequence}, optional
+        Seed passed to :class:`numpy.random.PCG64`. Specifying the bit
+        generator explicitly improves reproducibility across NumPy versions.
+    step : int, optional
+        Positive spacing in samples between consecutive starts during
+        exhaustive extraction. It also determines the maximum patch count.
+        Random starts can occur at any eligible sample index. The default is 1.
+    limits : array_like of shape (n_signals, 2), optional
+        Integer start and exclusive stop of the region of interest for each
+        signal, with ``0 <= start < stop <= n_samples``. Patches may extend
+        beyond this region.
+    patch_min : int, optional
+        Minimum number of samples a patch must take from the region in
+        `limits`. Must be at least one and no greater than the patch length or
+        the length of any specified region. The default is 1.
+    l2_normed : bool, optional
+        If True, divide each nonzero patch by its L2 norm.
+    return_norm_coefs : bool, optional
+        If True, also return the normalisation coefficients.
+    allow_allzeros : bool, optional
+        Whether to allow all-zero patches. If False, exhaustive extraction
+        discards all-zero patches, potentially returning fewer patches than
+        requested. Random extraction resamples until the requested number of
+        nonzero patches is obtained. The default is True.
+    allow_padding : bool, optional
+        If True, pad signals on the right with zeros as needed to fit the last
+        patch on the extraction grid. By default, incomplete trailing patches
+        are omitted.
 
-    patch_size: int
-        Length of the patches to extract.
+    Returns
+    -------
+    patches : ndarray of shape (n_extracted, patch_size)
+        Extracted patches. Exhaustive extraction orders them by signal and
+        then start position.
+    norm_coefs : ndarray of shape (n_extracted,)
+        Original L2 norms, or ones when `l2_normed` is False. Returned only
+        when `return_norm_coefs` is True.
 
-    limits: ndarray, optional
-        Limit(s) in 'signals' such that:
-            
-            ```
-            i0, i1 = limits[i_signal]
-            signal = signals[i_signal, i0:i1]
-            ```
+    Raises
+    ------
+    ValueError
+        If the requested patch count exceeds the grid count, or if no eligible
+        nonzero patches exist when all-zero patches are excluded.
 
-    patch_min: int, optional
-        When 'limits' are given, patch_min is the minimum samples inside the
-        limits to be included in the extracted patches.
-        Defaults to 1.
+    Warns
+    -----
+    RuntimeWarning
+        If a single signal has trailing samples outside the extraction grid
+        and neither padding nor limits are specified.
+        Also raised if `allow_allzeros` is False and exhaustive extraction
+        returns fewer patches than the grid count after discarding all-zero
+        patches, even when `n_patches` is None.
 
-    n_patches: int, optional
-        Total number of patches to extract. If None (default) extract the
-        maximum amount.
+    See Also
+    --------
+    merge_patches : Reassemble an evenly spaced patch sequence.
 
-    random_state: {None, int, array_like[ints], SeedSequence, BitGenerator, Generator}, optional
-        Given to 'numpy.random.PCG64(random_state)'.
-
-    step: int, optional
-        Minimum windowing step (separation between patches).
-
-    l2_normed: bool, optional
-        If True will norm each patch to its L2 norm. False by default.
-
-    return_norm_coefs: bool, optional
-        If True, return also the coefficients used to normalise the signals
-        (useful for when 'signals' come from a windowed signal that will be
-        reassembled afterwards).
-        False by default.
-
-    allow_allzeros: bool, optional
-        If False, exclude all-zero patches. Random extraction samples only
-        from signals with an eligible nonzero window. A request for patches
-        raises ValueError if every eligible window is all zero.
-
-    allow_padding: bool, optional
-        If True, right-pad signals with zeros so the final patch covers the
-        original last sample. False by default, in which case an incomplete
-        trailing interval is omitted.
-    
+    Notes
+    -----
+    When extracting consecutive patches for reassembly with
+    :func:`merge_patches`, keep `allow_allzeros` set to True to preserve their
+    temporal alignment. Excluding all-zero patches can be useful when sampling
+    training data or initial dictionary atoms.
     """
     signals = np.asarray(signals)
     if signals.ndim not in (1, 2):
