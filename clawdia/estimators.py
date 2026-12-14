@@ -185,39 +185,53 @@ def _psd_bin_bounds(ff, n_samples, f_min, f_max):
 
 
 def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
-    """Compute the weighted inner product (x|y) between two signals.
-    
+    """Compute a noise-weighted inner product between two signals.
+
     Parameters
     ----------
-    x, y: ndarray
-        Signals to compare.
+    x, y : array_like of shape (n_samples,)
+        Real-valued signals of equal length.
+    at : float
+        Sample interval in seconds.
+    psd : ndarray of shape (2, n_frequencies), optional
+        Frequencies in Hz in the first row and one-sided noise power
+        spectral density (PSD) values in the second row. The PSD is
+        linearly interpolated onto the included FFT bins. By default,
+        use unit frequency weights.
+    window : str or tuple or float, optional
+        Window specification passed to
+        :func:`scipy.signal.windows.get_window`. The default is ``'hann'``.
 
-    at: float
-        Sample time step.
-    
-    psd: 2d-array, optional
-        PSD to weight the overlap, will be linearly interpolated to the right frequencies.
-        psd[0] = frequencies
-        psd[1] = psd samples
+    Returns
+    -------
+    float
+        Real part of the one-sided weighted inner product. Returns zero
+        if there are no usable bins in the selected frequency band.
+
+    See Also
+    --------
+    overlap : Normalise the inner product by the signal norms.
+    match : Maximise a normalised correlation over time and phase shifts.
+    snr : Compute the optimal signal-to-noise ratio.
 
     Notes
     -----
-    Fourier coefficients are scaled by the sample interval ``at``.
-    With a physical one-sided noise PSD, the inner product is dimensionless.
-    With the same PSD, window, and included frequency bins, ``(x|x)`` equals
-    ``snr(x, ...)**2``.
+    Fourier coefficients are scaled by the sample interval [1]_. The
+    result is dimensionless with a physical one-sided noise PSD. For
+    the same PSD, window, and frequency band, :math:`(x|x)` equals the
+    squared SNR.
 
-    The 0 Hz bin and, for even signal lengths, the Nyquist bin are excluded
-    after windowing. The last rFFT bin for odd lengths is eligible for inclusion.
-    When a PSD is supplied, the first eligible bin at or above its lower bound
-    is included. Following PyCBC, the upper bound is rounded down to a bin
-    index and used as the exclusive slice stop.
-    Returns 0 if no usable bins lie in the analysed band.
-    
+    The 0 Hz bin and, for even lengths, the Nyquist bin are excluded after
+    windowing. For odd lengths the final FFT bin can be included. If a
+    PSD is supplied, the search starts at the first eligible bin at or
+    above its lower bound. Following PyCBC, the upper bound is rounded
+    down to a bin index and used as the exclusive stop.
+
     References
     ----------
-    [1]: Eq. 12, DOI: 10.48550/arxiv.2210.06194
-    """    
+    .. [1] Badger et al. (2022), Eq. 12.
+           https://doi.org/10.48550/arXiv.2210.06194
+    """
     ns = len(x)
     if ns != len(y):
         raise ValueError("both 'x' and 'y' must be of the same length")
