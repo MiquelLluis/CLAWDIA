@@ -142,12 +142,40 @@ def dssim(x, y):
 
 
 def residual_l2_norm(x, y):
-    """Norm of the difference between 'x' and 'y'."""
+    """Compute the L2 norm of the difference between two signals.
+
+    Parameters
+    ----------
+    x, y : ndarray of shape (n_samples,)
+        Signals of equal length.
+
+    Returns
+    -------
+    float
+        Euclidean norm of the difference.
+    """
     return np.linalg.norm(x - y)
 
 
 def _psd_bin_bounds(ff, n_samples, f_min, f_max):
-    """Select the FFT bins for a supplied PSD band."""
+    """Select positive-frequency FFT bins for a PSD band.
+
+    Parameters
+    ----------
+    ff : ndarray
+        Non-negative bin frequencies from a real FFT.
+    n_samples : int
+        Length of the signal before transforming.
+    f_min, f_max : float
+        Lower and upper frequency bounds in Hz.
+
+    Returns
+    -------
+    start : int
+        Inclusive start index for slicing `ff`.
+    stop : int
+        Exclusive stop index. Excludes the Nyquist bin for even lengths.
+    """
     # Begin at the first usable bin covered by the PSD interpolation grid.
     start = max(1, int(np.searchsorted(ff, f_min, side='left')))
     # PyCBC truncates the upper cutoff to a bin index and uses it as the
