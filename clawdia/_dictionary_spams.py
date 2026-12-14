@@ -865,7 +865,7 @@ class DictionarySpams:
         reference,
         step=1,
         limits=None,
-        loss_func='match',
+        loss_func='overlap',
         normed=True,
         kwargs_minimize=None,
         kwargs_lasso=None,
@@ -890,14 +890,16 @@ class DictionarySpams:
             Slice arguments for the interval on which to minimise the loss.
             Typically a start and exclusive stop. By default, use the whole
             signal.
-        loss_func : {'match', 'overlap', 'ssim'} or callable, optional
-            Loss to minimise. The built-in losses are
-            :func:`~clawdia.estimators.imatch` (default),
-            :func:`~clawdia.estimators.doverlap`, and
-            :func:`~clawdia.estimators.dssim`, respectively. A custom function
-            accepts the reconstruction and reference, in that order, and
-            returns a distance-like value with zero as the best score and
-            one as the worst.
+        loss_func : {'overlap', 'match', 'ssim'} or callable, optional
+            The default, ``'overlap'``, minimises
+            :func:`~clawdia.estimators.doverlap` at fixed time and phase
+            alignment. Use ``'match'`` to minimise
+            :func:`~clawdia.estimators.imatch` when time and phase shifts
+            are allowed, or ``'ssim'`` to minimise
+            :func:`~clawdia.estimators.dssim`. A custom function accepts the
+            reconstruction and reference, in that order, and returns a
+            distance-like value with zero as the best score and one as the
+            worst.
         normed : bool, optional
             If True (default), scale nonzero reconstructions by their peak
             absolute amplitude before comparison and on return.
