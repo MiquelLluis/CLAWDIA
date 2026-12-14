@@ -1,12 +1,5 @@
-"""
-Estimators and metrics for signal analysis and comparison.
+"""Metrics for comparing signals and analysing strain."""
 
-This module provides a variety of functions to compute statistical and signal-processing 
-metrics, such as mean squared error, structural similarity index, overlaps, 
-signal-to-noise ratios, and others. While some functions are specifically designed for 
-gravitational-wave signal analysis, they can also be applied to broader signal-processing 
-contexts.
-"""
 from typing import Literal, overload
 
 import numpy as np
@@ -15,24 +8,44 @@ from numpy.typing import ArrayLike
 
 
 def mse(x, y):
-    """Mean Squared Error."""
+    """Compute the mean squared error between two arrays.
+
+    Parameters
+    ----------
+    x, y : ndarray
+        Arrays with broadcast-compatible shapes.
+
+    Returns
+    -------
+    float
+        A single value averaged over all.
+
+    See Also
+    --------
+    medse : Compute the median squared error.
+    """
     return float(np.mean((x-y)**2))
 
 
 def medse(x, y):
-    """Median Squared Error."""
+    """Compute the median squared error between two arrays.
+
+    Parameters
+    ----------
+    x, y : ndarray
+        Arrays with broadcast-compatible shapes.
+
+    Returns
+    -------
+    float
+        A single median computed over all.
+
+    See Also
+    --------
+    mse : Compute the mean squared error.
+    """
     return float(np.median((x-y)**2))
 
-
-def ssim(x, y):
-    """Structural Similarity Index Measure (SSIM).
-
-    Compute the Structural Similarity Index Measure (SSIM) between two
-    arrays, `x` and `y`. SSIM is a perceptual metric that quantifies the
-    similarity between two signals or images, accounting for luminance,
-    contrast, and structure [1]_, [2]_.
-
-    Reference values:
 
 def ssim(x, y):
     """Compute the structural similarity index (SSIM) of two signals.
