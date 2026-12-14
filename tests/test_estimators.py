@@ -125,7 +125,6 @@ def test_structural_similarity_has_known_value_and_is_symmetric():
     assert estimators.dssim(x, y) == pytest.approx(
         (1 - expected) / 2, rel=FLOAT64_RTOL, abs=0
     )
-    assert estimators.issim(x, y) == pytest.approx(-expected, rel=FLOAT64_RTOL, abs=0)
 
 
 class TestInnerProductWeighted:

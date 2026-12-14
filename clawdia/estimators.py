@@ -92,23 +92,6 @@ def dssim(x, y):
     return (1 - ssim(x, y)) / 2
 
 
-def issim(x, y):
-    """Inverse Structural SimilarityIndex Measure.
-    
-    In this case:
-
-        -  1: Perfect anti-correlation.
-
-        -  0: No similarity.
-
-        - -1: Perfect similarity.
-
-    Useful as a loss function to perform minimisation.
-        
-    """
-    return -ssim(x, y)
-
-
 def residual_l2_norm(x, y):
     """Norm of the difference between 'x' and 'y'."""
     return np.linalg.norm(x - y)
