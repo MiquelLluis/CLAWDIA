@@ -8,8 +8,8 @@ from numpy.typing import NDArray
 
 # Default values same as Scipy's `optimize._zeros_py.py` module.
 # Ref: https://github.com/scipy/scipy/blob/v1.15.0/scipy/optimize/_zeros_py.py
-_xtol = 2e-12
-_rtol = 4 * float(np.finfo(float).eps)
+_XTOL = 2e-12
+_RTOL = 4 * float(np.finfo(float).eps)
 
 
 class BoundaryError(ValueError):
@@ -117,90 +117,72 @@ def _l2_normalise_with_norms(array, axis):
     return norms
 
 
-def semibool_bisect(f, a, b, args=(), xtol=_xtol, rtol=_rtol, maxiter=100, verbose=False):
-    """Semi-boolean bisection method for solving ``f(x)``.
+def semibool_bisect(f, a, b, args=(), xtol=_XTOL, rtol=_RTOL, maxiter=100, verbose=False):
+    """Locate the edge of a function's zero plateau by bisection.
 
-    Find the boundary point ``x0`` in the interval [a, b] using a modified
-    bisection method such that:
+    The function `f` is zero across one side of the boundary and nonzero in the
+    other. The zero plateau can lie at either end of the interval.
 
-    - ``f(x) > 0 for x <= x0``
-    - ``f(x) == 0 for x > x0``
-
-    or vice versa. One of the two endpoints of the interval [a, b] must
-    satisfy ``f(x) = 0``.
-    The method iteratively narrows down the interval [a, b] until the
-    solution is found to within the specified tolerances `xtol` and `rtol`, or
-    the maximum number of iterations is reached.
-    
-    This algorithm is based on the `scipy.optimize.bisect` method, but includes
-    modifications for this specific boundary behavior.
+    At each midpoint, the binary search uses only the result of ``f(x) == 0``
+    to select the half containing the boundary. It returns the last point
+    evaluated on the nonzero side and its function value below the specified
+    tolerance values.
 
     Parameters
     ----------
     f : callable
-        A continuous function of a single variable, ``f(x)``. The function must
-        accept a single positional argument and any additional arguments via
-        `args`.
-    a : float
-        Lower bound of the interval [a, b].
-    b : float
-        Upper bound of the interval [a, b].
+        Function with signature ``f(x, *args)``. The function must have a
+        single zero-to-nonzero or nonzero-to-zero transition in the interval.
+    a, b : float
+        Endpoints of the search interval. Exactly one must evaluate to zero.
     args : tuple, optional
-        Additional arguments to pass to the function `f`.
+        Extra positional arguments passed to the function.
     xtol : float, optional
-        Absolute tolerance for the solution. Default is ``2e-12``.
+        Absolute tolerance. The default is ``2e-12``.
     rtol : float, optional
-        Relative tolerance for the solution. Default is `_rtol`.
+        Relative tolerance. The default is four times the machine epsilon
+        for double precision.
     maxiter : int, optional
-        Maximum number of iterations to perform. Must be positive. Default is 100.
+        Maximum number of iterations, at least one. The default is 100.
     verbose : bool, optional
-        If `True`, prints the progress of each iteration, including the
-        evaluation of ``f(x)`` at the midpoint. Default is `False`.
+        If True, print each iteration and its midpoint.
 
     Returns
     -------
-    solver_stats : dict
-        A dictionary containing information about the solution:
-        
-        - `x` : float
-           The last point where ``f(x) != 0``. Approximates the boundary point
-           `x0`.
-        - `f` : float
-           The value of ``f(x)`` at the solution.
-        - `converged` : bool
-           Indicates whether the algorithm converged to a solution.
-        - `niters` : int
-           The number of iterations performed.
-        - `funcalls` : int
-           The total number of function evaluations.
+    dict
+        The solution and diagnostics.
+
+        * ``x`` (float) is the last tested point with a nonzero value.
+        * ``f`` (float) is the function value at that point.
+        * ``converged`` (bool) indicates whether the tolerance was met.
+        * ``niters`` (int) counts the bisection iterations.
+        * ``funcalls`` (int) counts evaluations, including the endpoints.
 
     Raises
     ------
     BoundaryError
-        If the initial interval [a, b] does not satisfy the condition that
-        one endpoint evaluates to ``f(x) = 0``.
-    ValueError
-        If the function is not continuous or if `a` and `b` are not proper
-        bounds. Also raised if `maxiter` is less than one.
+        If both endpoints evaluate to zero or nonzero values at the same time,
+        respectively.
+
+    See Also
+    --------
+    scipy.optimize.bisect : Find a root bracketed by a sign change.
 
     Notes
     -----
-    - The `xtol` parameter controls the absolute precision of the solution,
-      while the `rtol` parameter ensures relative precision with respect to the
-      value of `x`.
-    - This method assumes that ``f(x)`` contains exactly one boundary point
-      within [a, b].
+    The solver stops when the interval half-width is less than
+    ``xtol + rtol * abs(midpoint)``, or when `maxiter` is reached.
 
     Examples
     --------
+    >>> from clawdia.lib import semibool_bisect
     >>> def f(x):
     ...     return 0 if x < 2 else x
     >>> result = semibool_bisect(f, 0, 4)
-    >>> print(result['x'])
+    >>> result['x']
     2.0
-    >>> print(result['converged'])
+    >>> result['converged']
     True
-
     """
     if maxiter < 1:
         raise ValueError("`maxiter` must be > 0")
