@@ -164,10 +164,6 @@ def semibool_bisect(f, a, b, args=(), xtol=_XTOL, rtol=_RTOL, maxiter=100, verbo
         If both endpoints evaluate to zero or nonzero values at the same time,
         respectively.
 
-    See Also
-    --------
-    scipy.optimize.bisect : Find a root bracketed by a sign change.
-
     Notes
     -----
     The solver stops when the interval half-width is less than

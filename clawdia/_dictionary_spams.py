@@ -115,8 +115,9 @@ class DictionarySpams:
         If True (default), divide each nonzero extracted atom by its L2 norm.
     allow_allzeros : bool, optional
         If True, allow all-zero extracted atoms. The default is False.
-    random_state : {None, int, array_like of int, SeedSequence, BitGenerator, Generator}, optional
-        Seed or random state passed to `clawdia.lib.extract_patches`.
+    random_state : {None, int, array_like of int, SeedSequence}, optional
+        Seed passed to :func:`clawdia.lib.extract_patches` when initialising
+        the dictionary from random patches of `signal_pool`.
     ignore_completeness : bool, optional
         If False (default), require strictly more atoms than samples per atom.
     lambda1 : float, optional
