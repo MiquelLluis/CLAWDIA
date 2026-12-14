@@ -298,9 +298,9 @@ def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
 
     See Also
     --------
-    inner_product_weighted : Compute the weighted inner product. doverlap :
-    Convert overlap to a dissimilarity. match : Maximise a normalised
-    correlation over time and phase shifts.
+    inner_product_weighted : Compute the weighted inner product.
+    doverlap : Convert overlap to a dissimilarity.
+    match : Maximise a normalised correlation over time and phase shifts.
 
     Notes
     -----
