@@ -2,15 +2,18 @@
 
 import time
 from copy import copy
+from os import PathLike
+from typing import Any, BinaryIO, Literal, overload
 
 import dictol.LRSDL
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from . import lib
 from ._dictionary_io import save_state
 
 
-def _discard_unused_lrsdl_settings(state):
+def _discard_unused_lrsdl_settings(state: dict[str, Any]) -> None:
     """Drop unused settings added by Dictol or stored in older archives."""
     state.pop('updateX_iters', None)
     state.pop('updateD_iters', None)
@@ -92,13 +95,21 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
            Processing, 26(11), 5160–5175.
            https://doi.org/10.1109/TIP.2017.2729885
     """
-    def __init__(self, lambd=0.01, lambd2=0.01, eta=0.0001, *, k, k0):
+    def __init__(
+        self,
+        lambd: float = 0.01,
+        lambd2: float = 0.01,
+        eta: float = 0.0001,
+        *,
+        k: int,
+        k0: int,
+    ) -> None:
         super().__init__(lambd=lambd, lambd2=lambd2, eta=eta, k=k, k0=k0)
         _discard_unused_lrsdl_settings(vars(self))
-        self.t_train = None
-        self.training_loss = None
+        self.t_train: float | None = None
+        self.training_loss: float | None = None
     
-    def __str__(self):
+    def __str__(self) -> str:
         params = [
             f"lambd={self.lambd}",
             f"lambd2={self.lambd2}",
@@ -148,9 +159,20 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         return f"DictionaryLRSDL({params_str})\n  {state_str}"
 
-    def fit(self, X, *, y_true, l_atoms, iterations, step=None,
-            threshold=0, random_seed=None, retain_training_data=False,
-            verbose=False, show_after=5):
+    def fit(
+        self,
+        X: ArrayLike,
+        *,
+        y_true: NDArray[np.integer],
+        l_atoms: int,
+        iterations: int,
+        step: int | None = None,
+        threshold: float = 0,
+        random_seed: int | None = None,
+        retain_training_data: bool = False,
+        verbose: bool = False,
+        show_after: int = 5,
+    ) -> None:
         """Fit the dictionary to labelled signal windows in place.
 
         Split each signal into windows of atom length, then discard windows
@@ -317,7 +339,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             # Dictol uses a placeholder for absent shared coefficients.
             self.X0 = None
 
-    def loss(self):
+    def loss(self) -> float:
         """Return the LRSDL training objective.
 
         Recompute the objective from the current dictionary and coefficients
@@ -348,7 +370,24 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             return float(dictol.LRSDL.LRSDL.loss(model))
         return float(super().loss())
 
-    def _predict(self, Y, loss_mat=False):
+    @overload
+    def _predict(
+        self, Y: NDArray, loss_mat: Literal[False] = False
+    ) -> NDArray[np.intp]: ...
+
+    @overload
+    def _predict(
+        self, Y: NDArray, loss_mat: Literal[True]
+    ) -> tuple[NDArray[np.intp], NDArray[np.float64]]: ...
+
+    @overload
+    def _predict(
+        self, Y: NDArray, loss_mat: bool
+    ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]: ...
+
+    def _predict(
+        self, Y: NDArray, loss_mat: bool = False
+    ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]:
         """Classify windows by minimum sparse-coding loss.
 
         Parameters
@@ -383,7 +422,44 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         return (pred, E) if loss_mat else pred
 
-    def predict(self, X, *, threshold=0, offset=0, with_losses=False):
+    @overload
+    def predict(
+        self,
+        X: ArrayLike,
+        *,
+        threshold: float = ...,
+        offset: int = ...,
+        with_losses: Literal[False] = False,
+    ) -> NDArray[np.intp]: ...
+
+    @overload
+    def predict(
+        self,
+        X: ArrayLike,
+        *,
+        threshold: float = ...,
+        offset: int = ...,
+        with_losses: Literal[True],
+    ) -> tuple[NDArray[np.intp], NDArray[np.float64]]: ...
+
+    @overload
+    def predict(
+        self,
+        X: ArrayLike,
+        *,
+        threshold: float = ...,
+        offset: int = ...,
+        with_losses: bool,
+    ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]: ...
+
+    def predict(
+        self,
+        X: ArrayLike,
+        *,
+        threshold: float = 0,
+        offset: int = 0,
+        with_losses: bool = False,
+    ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]:
         """Classify signals by minimising the sparse-coding loss.
 
         Each signal should match the atom length. For longer signals, only
@@ -459,7 +535,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         return (y_pred, losses) if with_losses else y_pred
 
-    def save(self, file: str) -> None:
+    def save(self, file: str | PathLike[str] | BinaryIO) -> None:
         """Save the dictionary state to a NumPy archive.
 
         The archive includes the final `training_loss` and any training
