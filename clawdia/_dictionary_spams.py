@@ -489,9 +489,7 @@ class DictionarySpams:
         out = self._reconstruct_batch(signals, sc_lambda=sc_lambda, step=step, **kwargs)
 
         if normed and out.any():
-            with np.errstate(divide='ignore', invalid='ignore'):
-                out /= np.max(np.abs(out), axis=1, keepdims=True)
-            np.nan_to_num(out, copy=False)
+            lib.abs_normalise(out, axis=1)
 
         return out
 
@@ -586,9 +584,7 @@ class DictionarySpams:
             )
 
         if normed and out.any():
-            with np.errstate(divide='ignore', invalid='ignore'):
-                out /= np.max(np.abs(out), axis=1, keepdims=True)
-            np.nan_to_num(out, copy=False)
+            lib.abs_normalise(out, axis=1)
 
         return out
 
@@ -851,9 +847,7 @@ class DictionarySpams:
             print("WARNING: reached max_iter before finishing all the reconstructions")
 
         if normed:
-            with np.errstate(divide='ignore', invalid='ignore'):
-                final_reconstructions /= np.max(np.abs(final_reconstructions), axis=1, keepdims=True)
-            np.nan_to_num(final_reconstructions, copy=False)
+            lib.abs_normalise(final_reconstructions, axis=1)
         
         return (final_reconstructions, residuals, iters) if full_output else final_reconstructions
 
