@@ -38,14 +38,24 @@ def abs_normalise(array, axis=-1):
 
 
 def confusion_percent_int(C: np.ndarray) -> np.ndarray:
-    """
-    Convert an (n_classes, n_classes) confusion matrix of absolute counts into
-    integer row-wise percentages (each row sums to 100) using the
-    largest-remainder rule (floor + distribute).
+    """Convert counts to integer row-wise percentages.
 
-    - Rows with zero total remain all zeros.
-    - Ties in remainders are broken deterministically by column index (lower
-    first).
+    Parameters
+    ----------
+    C : array_like of shape (n_rows, n_columns)
+        Confusion matrix containing non-negative counts.
+
+    Returns
+    -------
+    ndarray of shape (n_rows, n_columns)
+        Integer percentages. Each nonempty row sums to 100 and rows with
+        zero total remain all zeros.
+
+    Notes
+    -----
+    Percentages are rounded down first. The remaining percentage points
+    are assigned to the largest fractional remainders, with ties resolved
+    in favour of the lower column index.
     """
     C = np.asarray(C)
     if C.ndim != 2:
