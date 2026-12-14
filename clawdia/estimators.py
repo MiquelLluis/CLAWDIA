@@ -264,24 +264,36 @@ def _weighted_inner_product(x, y, *, at, psd, window, normalise):
 
     if psd is not None:
         # Lowest and highest frequency cut-off taken from the given psd
-        f_min, f_max = psd[0][[0,-1]]
+        f_min, f_max = psd[0][[0, -1]]
         i_min, i_max = _psd_bin_bounds(ff, ns, f_min, f_max)
 
     if i_max <= i_min:
         return 0.0
 
-    hx = hx[i_min:i_max]
-    hy = hy[i_min:i_max]
-    ff = ff[i_min:i_max]
-    
-    # Compute (x|y)
-    if psd is None:
-        inner = 4 * af * np.sum(hx * hy.conj()).real
-    else:
-        psd_interp = sp.interpolate.interp1d(*psd, bounds_error=True)(ff)
-        inner = 4 * af * np.sum((hx * hy.conj()) / psd_interp).real
-    
-    return inner
+    band = slice(i_min, i_max)
+    psd_band = None
+    if psd is not None:
+        psd_band = sp.interpolate.interp1d(*psd, bounds_error=True)(ff[band])
+
+    def spectrum(signal):
+        return at * np.fft.rfft(np.asarray(signal) * w_array)[band]
+
+    def inner(a, b):
+        product = a * b.conj()
+        if psd_band is not None:
+            product /= psd_band
+        return 4 * af * np.sum(product).real
+
+    hx = spectrum(x)
+    hy = hx if x is y else spectrum(y)
+    if not normalise:
+        return inner(hx, hy)
+
+    with np.errstate(divide='ignore', invalid='ignore'):
+        xy = inner(hx, hy)
+        if hx is hy:
+            return float(np.isfinite(xy) and xy > 0)
+        return float(np.nan_to_num(xy / np.sqrt(inner(hx, hx) * inner(hy, hy))))
 
 
 def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
@@ -333,15 +345,9 @@ def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
     The overlap is :math:`(x|y) / \sqrt{(x|x)(y|y)}`, using the frequency band
     and endpoint exclusions of :func:`inner_product_weighted`.
     """
-    x = np.asarray(x)
-    y = np.asarray(y)
-    inner = lambda a, b: inner_product_weighted(a, b, at=at, psd=psd, window=window)
-
-    with np.errstate(divide='ignore', invalid='ignore'):
-        overlap = inner(x, y) / np.sqrt(inner(x, x) * inner(y, y))
-        overlap = np.nan_to_num(overlap)
-
-    return float(overlap)
+    return _weighted_inner_product(
+        x, y, at=at, psd=psd, window=window, normalise=True
+    )
 
 
 def doverlap(x, y, *, at, psd=None, window=('tukey', 0.5)):
