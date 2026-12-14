@@ -1,5 +1,6 @@
 import json
 import sys
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -627,6 +628,36 @@ class TestReconstructIterative:
 
 
 class TestReconstructLossOptimised:
+    def test_reuses_reference_spectrum(self, identity_dictionary, monkeypatch):
+        """Transform the cropped reference once across nonzero candidates."""
+        signal = np.array([3.0, 0.8, -0.48, 0.36, 0.0, 0.6, -2.0])
+        reference = np.array([1.0, 0.4, -0.1, 0.12, 0.0, 0.3, 1.0])
+        crop = slice(1, 6)
+        points = np.log10([0.05, 0.2, 0.4])
+        expected = []
+        for point in points:
+            candidate = identity_dictionary.reconstruct(signal[crop], 10 ** point)
+            expected.append(estimators.doverlap(candidate, reference[crop], at=1))
+
+        def evaluate_candidates(cost_function, **_):
+            # A large penalty yields a null reconstruction and skips the loss.
+            cost_function(1.0)
+            assert rfft.call_count == 0
+            losses = [cost_function(point) for point in points]
+            np.testing.assert_allclose(losses, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL)
+            best = np.argmin(losses)
+            return {"x": points[best], "fun": losses[best], "success": True}
+
+        monkeypatch.setattr(
+            dictionary_spams_module.scipy.optimize, "minimize_scalar", evaluate_candidates
+        )
+        with patch.object(np.fft, "rfft", wraps=np.fft.rfft) as rfft:
+            _, _, loss = identity_dictionary.reconstruct_loss_optimised(
+                signal, reference=reference, limits=(crop.start, crop.stop)
+            )
+            assert rfft.call_count == 1 + len(points)
+        assert loss == pytest.approx(min(expected), rel=SPAMS_RTOL, abs=SPAMS_ATOL)
+
     def test_finds_known_lambda(self, identity_dictionary):
         """Recover the penalty of 0.4 that shrinks a unit peak to 0.6.
         
