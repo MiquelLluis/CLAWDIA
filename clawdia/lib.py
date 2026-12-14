@@ -1,15 +1,5 @@
-"""Collection of auxiliary functions.
+"""General-purpose utilities for CLAWDIA."""
 
-This module provides a temporary collection of various utility functions, 
-including mathematical operations, signal normalisation, optimisation routines, 
-and signal patching utilities.
-
-Notes
------
-As the CLAWDIA pipeline grows, these functions will be organized into more
-semantically appropriate modules.
-
-"""
 import warnings
 from typing import Literal, overload
 
