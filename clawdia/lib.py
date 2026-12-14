@@ -493,16 +493,8 @@ def extract_patches(
                     signal_aux = signals[i, j:j+patch_size]
             patches[k] = signal_aux
 
-    # Normalise each patch to its L2 norm
     if l2_normed:
-        coefs = np.linalg.norm(patches, axis=1, keepdims=True)
-        # Ignore x/0 and 0/0 cases
-        with np.errstate(divide='ignore', invalid='ignore'):
-            patches /= coefs
-        patches = np.nan_to_num(patches)
-
-        coefs = np.ravel(coefs)
-    
+        coefs = _l2_normalise_with_norms(patches, axis=1).ravel()
     elif return_norm_coefs:
         coefs = np.ones(n_patches)
 
