@@ -235,18 +235,19 @@ def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
     .. [1] Badger et al. (2022), Eq. 12.
            https://doi.org/10.48550/arXiv.2210.06194
     """
-    return _weighted_inner_product(
-        x, y, at=at, psd=psd, window=window, normalise=False
+    inner = _prepare_inner_product(
+        y, at=at, psd=psd, window=window, normalise=False
     )
+    return inner(x)
 
 
-def _weighted_inner_product(x, y, *, at, psd, window, normalise):
-    """Compute the inner product, reusing both spectra for normalisation."""
-    ns = len(x)
-    if ns != len(y):
-        raise ValueError("both 'x' and 'y' must be of the same length")
-    if not np.isrealobj(x):
-        raise ValueError("'x' cannot be complex")
+def _prepare_inner_product(y, *, at, psd, window, normalise):
+    """Return a function that computes inner products against a fixed signal.
+
+    Reuse the window, frequency weights and spectrum of `y` across calls.
+    For normalised products, also reuse its squared norm.
+    """
+    ns = len(y)
     if not np.isrealobj(y):
         raise ValueError("'y' cannot be complex")
 
@@ -269,12 +270,9 @@ def _weighted_inner_product(x, y, *, at, psd, window, normalise):
         f_min, f_max = psd[0][[0, -1]]
         i_min, i_max = _psd_bin_bounds(ff, ns, f_min, f_max)
 
-    if i_max <= i_min:
-        return 0.0
-
     band = slice(i_min, i_max)
     psd_band = None
-    if psd is not None:
+    if psd is not None and i_max > i_min:
         psd_band = sp.interpolate.interp1d(*psd, bounds_error=True)(ff[band])
 
     def spectrum(signal):
@@ -286,16 +284,28 @@ def _weighted_inner_product(x, y, *, at, psd, window, normalise):
             product /= psd_band
         return 4 * af * np.sum(product).real
 
-    hx = spectrum(x)
-    hy = hx if x is y else spectrum(y)
-    if not normalise:
-        return inner(hx, hy)
+    hy = spectrum(y) if i_max > i_min else None
+    if normalise and hy is not None:
+        with np.errstate(divide='ignore', invalid='ignore'):
+            yy = inner(hy, hy)
 
-    with np.errstate(divide='ignore', invalid='ignore'):
-        xy = inner(hx, hy)
+    def evaluate(x):
+        if len(x) != ns:
+            raise ValueError("both 'x' and 'y' must be of the same length")
+        if not np.isrealobj(x):
+            raise ValueError("'x' cannot be complex")
+        if hy is None:
+            return 0.0
+
+        hx = hy if x is y else spectrum(x)
+        if not normalise:
+            return inner(hx, hy)
         if hx is hy:
-            return float(np.isfinite(xy) and xy > 0)
-        return float(np.nan_to_num(xy / np.sqrt(inner(hx, hx) * inner(hy, hy))))
+            return float(np.isfinite(yy) and yy > 0)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return float(np.nan_to_num(inner(hx, hy) / np.sqrt(inner(hx, hx) * yy)))
+
+    return evaluate
 
 
 def overlap(x, y, *, at=1.0, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
