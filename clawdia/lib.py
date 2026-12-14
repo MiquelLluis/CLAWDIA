@@ -17,10 +17,20 @@ class BoundaryError(ValueError):
 
 
 def abs_normalise(array, axis=-1):
-    """TODO
-    Normalitza inplace un array ignorant els errors de divissió entre 0 i
-    canviant els nan a 0.
+    """Normalise an array in place by its maximum absolute value.
 
+    Parameters
+    ----------
+    array : ndarray
+        Writable floating-point or complex array to modify. NaNs in the
+        result, including those from all-zero slices, are replaced with zero.
+    axis : None or int or tuple of int, optional
+        Axis or axes over which to compute the maximum. The default is the
+        last axis. If None, use the whole array.
+
+    See Also
+    --------
+    l2_normalise : Normalise using the Euclidean norm.
     """
     with np.errstate(divide='ignore', invalid='ignore'):
         array /= np.max(np.abs(array), axis=axis, keepdims=True)
@@ -69,10 +79,21 @@ def confusion_percent_int(C: np.ndarray) -> np.ndarray:
 
 
 def l2_normalise(array, axis=-1):
-    """TODO
-    Normalitza inplace un array amb la norma L2 ignorant els errors de divissió
-    entre 0 i canviant els nan a 0.
+    """Normalise an array in place by its L2 norm.
 
+    Parameters
+    ----------
+    array : ndarray
+        Writable floating-point or complex array to modify. NaNs in the
+        result, including those from all-zero slices, are replaced with zero.
+    axis : None or int or tuple of int, optional
+        Axis along which to compute vector norms, or a pair of axes along
+        which to compute Frobenius norms. The default is the last axis.
+        If None, compute the norm over the flattened array.
+
+    See Also
+    --------
+    abs_normalise : Normalise using the maximum absolute value.
     """
     with np.errstate(divide='ignore', invalid='ignore'):
         array /= np.linalg.norm(array, axis=axis, keepdims=True)
