@@ -6,6 +6,8 @@ import numpy as np
 import scipy as sp
 from numpy.typing import ArrayLike
 
+_DEFAULT_OVERLAP_WINDOW = ('tukey', 0.5)
+
 
 def mse(x, y):
     """Compute the mean squared error between two arrays.
@@ -296,7 +298,7 @@ def _weighted_inner_product(x, y, *, at, psd, window, normalise):
         return float(np.nan_to_num(xy / np.sqrt(inner(hx, hx) * inner(hy, hy))))
 
 
-def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
+def overlap(x, y, *, at=1.0, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     r"""Compute the normalised overlap between two signals.
 
     Parameters
@@ -350,7 +352,7 @@ def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
     )
 
 
-def doverlap(x, y, *, at, psd=None, window=('tukey', 0.5)):
+def doverlap(x, y, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     """Compute a dissimilarity from the normalised overlap.
 
     Parameters
