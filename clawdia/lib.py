@@ -95,9 +95,16 @@ def l2_normalise(array, axis=-1):
     --------
     abs_normalise : Normalise using the maximum absolute value.
     """
+    _l2_normalise_with_norms(array, axis)
+
+
+def _l2_normalise_with_norms(array, axis):
+    """Normalise in place and return the original L2 norms with axes retained."""
     with np.errstate(divide='ignore', invalid='ignore'):
-        array /= np.linalg.norm(array, axis=axis, keepdims=True)
+        norms = np.linalg.norm(array, axis=axis, keepdims=True)
+        array /= norms
         np.nan_to_num(array, copy=False)
+    return norms
 
 
 def semibool_bisect(f, a, b, args=(), xtol=_xtol, rtol=_rtol, maxiter=100, verbose=False):
