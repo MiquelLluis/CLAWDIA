@@ -1,5 +1,8 @@
 """Encode and decode dictionary state in NumPy archives."""
 
+from os import PathLike
+from typing import Any, BinaryIO
+
 import numpy as np
 
 import clawdia
@@ -8,7 +11,12 @@ _FORMAT_VERSION = 2
 _MODEL_FIELDS = {'A': 'model_A', 'B': 'model_B', 'iter': 'model_iter'}
 
 
-def save_state(file, state, *, dictionary_type):
+def save_state(
+    file: str | PathLike[str] | BinaryIO,
+    state: dict[str, Any],
+    *,
+    dictionary_type: str,
+) -> None:
     """Write dictionary attributes without pickling Python objects."""
     # The constructors initialise absent training state to None.
     fields = {key: value for key, value in state.items() if value is not None}
@@ -38,7 +46,11 @@ def save_state(file, state, *, dictionary_type):
     )
 
 
-def load_state(file, *, allow_pickle):
+def load_state(
+    file: str | PathLike[str] | BinaryIO,
+    *,
+    allow_pickle: bool,
+) -> tuple[dict[str, Any], bool]:
     """Return decoded attributes and whether the archive predates versioning."""
     if not isinstance(allow_pickle, (bool, np.bool_)):
         raise TypeError("'allow_pickle' must be a boolean")
