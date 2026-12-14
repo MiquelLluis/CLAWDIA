@@ -455,6 +455,13 @@ def extract_patches(
                     "signals, limits and parameters (all patches are all-zero)"
                 )
             n_patches = patches.shape[0]
+            if n_patches < max_patches:
+                warnings.warn(
+                    f"Returning {n_patches} of {max_patches} patches after "
+                    "discarding all-zero patches.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
     
     # Extract a limited number of patches randomly selected.
     elif n_patches:

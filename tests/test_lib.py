@@ -165,19 +165,19 @@ class TestExtractPatches:
 
 
     @pytest.mark.parametrize("limits", [None, [[0, 7]]], ids=["without-limits", "full-signal-limits"])
-    def test_consecutive_limits_keep_last_nonzero_window(self, limits):
-        """The only nonzero window is still recovered.
-        
-        Check it with and without explicit limtis.
-        """
+    @pytest.mark.parametrize("n_patches", [None, 4], ids=["automatic", "explicit"])
+    def test_consecutive_limits_keep_last_nonzero_window(self, limits, n_patches):
+        """Warn about discarded patches and retain the only nonzero window."""
         signal = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-        patches = lib.extract_patches(
-            signal,
-            patch_size=4,
-            limits=limits,
-            patch_min=4,
-            allow_allzeros=False,
-        )
+        with pytest.warns(RuntimeWarning, match="Returning 1 of 4 patches.*all-zero"):
+            patches = lib.extract_patches(
+                signal,
+                patch_size=4,
+                n_patches=n_patches,
+                limits=limits,
+                patch_min=4,
+                allow_allzeros=False,
+            )
         np.testing.assert_array_equal(patches, [[0.0, 0.0, 0.0, 1.0]])
 
 
