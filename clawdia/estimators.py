@@ -274,39 +274,54 @@ def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
 
 
 def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
-    """Compute the Overlap between two signals:
-        O = (x|y) / sqrt((x|x) · (y|y))
-
-    Reference values:
-
-         1 → Perfect correlation.
-         0 → No correlation.
-        -1 → Perfect anticorrelation.
+    r"""Compute the normalised overlap between two signals.
 
     Parameters
     ----------
-    x, y: array
-        Signals to compare.
+    x, y : array_like of shape (n_samples,)
+        Real-valued signals of equal length.
+    at : float, optional
+        Sample interval in seconds. The default is 1.
+    psd : ndarray of shape (2, n_frequencies), optional
+        Frequencies in Hz and one-sided PSD values, as in
+        `inner_product_weighted`. By default, use unit frequency weights.
+    window : str or tuple or float, optional
+        Window specification passed to
+        :func:`scipy.signal.windows.get_window`. The default is
+        ``('tukey', 0.5)``.
 
-    at: float
-        Sample time step. Leave as `at=1` if signals in whitened space.
+    Returns
+    -------
+    float
+        Weighted overlap in [-1, 1] for a positive PSD, up to rounding error.
+        Returns zero if either signal has zero norm in the band.
 
-    psd: 2d-array, optional
-        PSD to weight the overlap, will be linearly interpolated to the right
-        frequencies.
-
-            psd[0] = frequencies
-            psd[1] = psd samples
+    See Also
+    --------
+    inner_product_weighted : Compute the weighted inner product. doverlap :
+    Convert overlap to a dissimilarity. match : Maximise a normalised
+    correlation over time and phase shifts.
 
     Notes
     -----
-    Uses the same frequency band as ``inner_product_weighted``: the
-    zero-frequency bin and the even-length Nyquist bin are excluded after
-    windowing. Returns 0 if either signal has zero norm in that band.
-    
-    References
-    ----------
-    [1]: Badger C. et al., 2022 (10.48550/arxiv.2210.06194)
+    The overlap compares gravitational waveforms at a fixed time and phase
+    alignment. For windowed signals with nonzero norms in the selected
+    frequency band, the following values have a direct interpretation.
+
+    - **+1** means the waveforms agree up to a positive amplitude factor.
+    - **0** means the waveforms are orthogonal under the noise-weighted inner
+      product. This can occur for the same waveform with a phase difference of
+      90 degrees.
+    - **−1** means one waveform is a sign reversal of the other up to an
+      amplitude factor, equivalent to a phase difference of 180 degrees.
+
+    Two waveforms can therefore have zero or negative overlap and still be a
+    perfect match. For signal identification when arrival time and global phase
+    are unknown, use :func:`match` to maximise the normalised correlation over
+    both shifts.
+
+    The overlap is :math:`(x|y) / \sqrt{(x|x)(y|y)}`, using the frequency band
+    and endpoint exclusions of :func:`inner_product_weighted`.
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -320,30 +335,30 @@ def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
 
 
 def doverlap(x, y, *, at, psd=None, window=('tukey', 0.5)):
-    """Compute the Overlap pseudo-distance.
-    
-    Useful to use the overlap as loss function.
-
-    Reference values:
-
-        0 → Perfect correlation.
-        ½ → No correlation.
-        1 → Perfect anticorrelation.
+    """Compute a dissimilarity from the normalised overlap.
 
     Parameters
     ----------
-    x, y: array
-        Signals to compare.
+    x, y : array_like of shape (n_samples,)
+        Real-valued signals of equal length.
+    at : float
+        Sample interval in seconds.
+    psd : ndarray of shape (2, n_frequencies), optional
+        Frequencies in Hz and one-sided PSD values, as in `overlap`.
+    window : str or tuple or float, optional
+        Window specification passed to
+        :func:`scipy.signal.windows.get_window`. The default is
+        ``('tukey', 0.5)``.
 
-    at: float
-        Sample time step.
+    Returns
+    -------
+    float
+        Half of one minus the overlap. This is 0 for perfectly aligned signals,
+        0.5 for orthogonal signals, and 1 for opposite alignment.
 
-    psd: 2d-array, optional
-        PSD to weight the overlap, will be linearly interpolated to the right
-        frequencies.
-
-            psd[0] = frequencies
-            psd[1] = psd samples
+    See Also
+    --------
+    overlap : Compute the normalised overlap.
     """
     return (1 - overlap(x, y, at=at, psd=psd, window=window)) / 2
 
