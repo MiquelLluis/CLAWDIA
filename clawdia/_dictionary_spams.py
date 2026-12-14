@@ -714,11 +714,10 @@ class DictionarySpams:
             result = {'x': np.min(lambda_lims), 'f': 0., 'converged': False, 'niters': 0, 'funcalls': 2}
         
         else:
-            rec, code = self._reconstruct_single(signal, result['x'], step, **kwargs_lasso)
-            if normed and rec.any():
-                norm = np.max(np.abs(rec))
-                rec /= norm
-                code /= norm
+            rec, code = self.reconstruct(
+                signal, result['x'], step=step, normed=normed, with_code=True,
+                **kwargs_lasso
+            )
 
         return (rec, code, result) if full_output else rec
 
