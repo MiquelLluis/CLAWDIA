@@ -408,76 +408,75 @@ def match(
     window: str | tuple | float | None = ('tukey', 0.5),
     return_lag: bool = False
 ) -> float | tuple[float, tuple[int, float]]:
-    """Cyclic time/phase-maximised match between two real-valued signals.
+    r"""Compute the cyclic match maximised over time and phase.
 
-    Computes the PSD-weighted, normalised complex positive-frequency
-    correlation, maximised over integer-sample cyclic time shifts. Its
-    magnitude analytically maximises over an arbitrary global phase rotation
-    of the positive-frequency components (with conjugate rotation of negative
-    frequencies to keep the time-domain signals real).
-
-    The comparison uses the windowed signals over the selected frequency band.
-    0 Hz and Nyquist (for even lengths) are excluded from both the
-    correlation and the norms. The final rFFT bin for odd lengths is eligible
-    for inclusion.
-    Exclusion is applied after windowing, without subtracting the input means.
-
-    The continuous definition whose discrete approximation is computed is:
-
-        M(x,y) = max_τϕ 〈x|y(τ,ϕ)〉 / D,       D = √(〈x|x〉 * 〈y|y〉)
-
-    Here y(τ,ϕ) is y delayed by τ and phase-rotated by ϕ. With X(f) and Y(f)
-    denoting the Fourier transforms of the windowed signals, we define the
-    PSD-weighted cross-spectrum and its complex positive-frequency correlation:
-
-        P_xy(f) = X(f) Y*(f) / S_n(f)
-        C_xy(τ) = 4 ∫_[f_min,f_max] P_xy(f) exp(+2πifτ) df
-
-    At each fixed lag τ, phase can be maximised analytically:
-
-        max_ϕ 〈x | y(τ,ϕ)〉 = |C_xy(τ)|    ⟶    M(x,y) = max_τ |C_xy(τ)| / D
-
-    In code, ``cross_spectrum`` contains the normalised discrete spectral
-    coefficients after cancelling common factors. The resulting ``cc[j]``
-    approximates ``C_xy(j * at) / D``; the time search uses cyclic sample lags.
+    Compute the magnitude of the PSD-weighted, normalised complex correlation
+    between two real-valued signals and maximise it over integer-sample cyclic
+    delays.
 
     Parameters
     ----------
-    x, y : array_like
-        One-dimensional, real-valued signals of the same length (at least 3).
+    x, y : array_like of shape (n_samples,)
+        Real-valued signals of equal length.
     at : float, optional
-        Sample time step in seconds; must be positive. It only sets the
-        frequency/lag scales when `psd` is None.
-    psd : array_like, shape (2, M), optional
-        If given, weights the frequency-domain inner product. The first row
-        contains strictly increasing frequencies in Hz, the second row the
-        one-sided PSD samples. The PSD is linearly interpolated onto the FFT
-        frequencies. The PSD bounds select the same bins as in
-        ``inner_product_weighted``. PSD values must be positive and finite at
-        the included FFT frequencies.
-        If None, flat frequency weighting is used (appropriate for signals
-        consistently whitened using the same PSD).
-    window : str | tuple | float | None, optional
-        A scipy.signal window specification, applied equally to x and y
-        before the FFT. If None, do not window. Windowing changes the signals
-        being compared and can affect shift invariance.
+        Positive, finite sample interval in seconds. The default is 1. With
+        unit frequency weights it sets the frequency and lag scales.
+    psd : array_like of shape (2, n_frequencies), optional
+        At least two strictly increasing, non-negative frequencies in Hz in the
+        first row, and non-negative one-sided PSD values in the second row. The
+        PSD is interpolated onto the frequency band selected by
+        `inner_product_weighted`. By default, use unit frequency weights.
+    window : str or tuple or float or None, optional
+        Window specification passed to :func:`scipy.signal.windows.get_window`
+        and applied to both signals before the FFT. The default is ``('tukey',
+        0.5)``. Use None to compare the signals without a window. Windowing can
+        affect shift invariance.
     return_lag : bool, optional
-        If True, also return (lag_samples, lag_seconds) at the maximum.
-        Positive lag means delaying y: y_lag[j] = y[(j - lag) % n].
+        If True, also return the lag at the maximum. A positive lag represents
+        delaying `y`, so ``y_delayed[j] = y[(j - lag) % n]`` for a signal of
+        length ``n``.
 
     Returns
     -------
     m : float
-        Discrete cyclic match in [0, 1] (up to floating-point roundoff).
-        Returns 0 if the analysed band is empty or either signal has zero
-        norm in that band; the lag is then set to 0 by convention.
-    (k, tau) : tuple[int, float], optional
-        Signed cyclic lag and its value in seconds (only if return_lag=True).
+        Discrete cyclic match in [0, 1], up to rounding error. Returns zero if
+        the band is empty or either signal has zero norm in it.
+    lag : tuple of (int, float)
+        Signed cyclic lag in samples and seconds. Returned only when
+        `return_lag` is True. Both entries are zero when the band is empty or a
+        signal has zero norm.
+
+    See Also
+    --------
+    imatch : Convert the match to a minimisation loss.
+    inner_product_weighted : Compute the weighted inner product.
+    overlap : Compute a normalised overlap at zero lag and phase shift.
 
     Notes
     -----
-    The time maximisation is restricted to integer-sample cyclic shifts.
-    No sub-sample interpolation or linear (zero-padded) correlation is used.
+    The zero-frequency bin and the Nyquist bin for even lengths are excluded
+    from the correlation and norms after windowing.
+
+    Let :math:`X(f)` and :math:`Y(f)` be the transforms of the windowed signals
+    and :math:`S_n(f)` the one-sided PSD. The complex correlation over the
+    selected positive-frequency band is
+
+    .. math::
+
+       C_{xy}(\tau) = 4 \int_{f_\min}^{f_\max}
+           \frac{X(f)Y^*(f)}{S_n(f)} e^{2\pi i f \tau}\,df.
+
+    The magnitude :math:`|C_{xy}(\tau)|` maximises over a global phase rotation
+    at lag :math:`\tau`, with conjugate rotation at negative frequencies to
+    preserve real signals. The match is
+
+    .. math::
+
+       M(x, y) = \frac{\max_\tau |C_{xy}(\tau)|}
+           {\sqrt{(x|x)(y|y)}}.
+
+    The discrete maximisation uses integer-sample cyclic shifts, without
+    sub-sample interpolation or zero-padding for linear correlation.
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -616,7 +615,22 @@ def imatch(
     window: str | tuple | float | None = ('tukey', 0.5),
     return_lag: bool = False
 ) -> float | tuple[float, tuple[int, float]]:
-    """Return one minus `match`, preserving its lag when requested."""
+    """Compute one minus the cyclic match.
+
+    See :func:`match` for the parameters and defaults.
+
+    Returns
+    -------
+    loss : float
+        One minus the match.
+    lag : tuple of (int, float)
+        The signed cyclic lag returned by `match`, in samples and seconds.
+        Returned only when `return_lag` is True.
+
+    See Also
+    --------
+    match : Compute the cyclic match and define the lag convention.
+    """
     result = match(x, y, at=at, psd=psd, window=window, return_lag=return_lag)
     if isinstance(result, tuple):
         value, lag = result
