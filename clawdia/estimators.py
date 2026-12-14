@@ -653,41 +653,33 @@ def imatch(
     return 1 - result
 
 
-def snr(strain, *, psd, at, window=('tukey',0.5)):
-    """Optimal signal-to-noise ratio of the windowed strain.
+def snr(strain, *, psd, at, window=('tukey', 0.5)):
+    """Compute the optimal signal-to-noise ratio of a windowed strain.
 
-    The zero-frequency (0 Hz) bin and, for even signal lengths, the Nyquist
-    bin are excluded after windowing.
-    The PSD bounds select the same bins as in ``inner_product_weighted``,
-    including PyCBC's downward rounding of the exclusive upper bin index.
-    Returns 0 if the analysed band contains no usable bins.
+    Parameters
+    ----------
+    strain : array_like of shape (n_samples,)
+        Real-valued time-domain strain.
+    psd : ndarray of shape (2, n_frequencies)
+        Frequencies in Hz and one-sided PSD values. The PSD is linearly
+        interpolated onto the included FFT bins.
+    at : float
+        Sample interval in seconds.
+    window : str, tuple, float or array_like, optional
+        Window specification or explicit window values, as in
+        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
 
-    With the same PSD, window, and included bins, the squared SNR equals
-    ``inner_product_weighted(strain, strain, ...)``.
+    Returns
+    -------
+    float
+        Optimal signal-to-noise ratio in the selected band. Returns zero
+        if the band contains no usable FFT bins.
+
+    See Also
+    --------
+    inner_product_weighted : Define the frequency band and compute the
+        weighted inner product whose value for a strain with itself equals
+        the squared SNR with the same PSD and window.
     """
-    # rFFT
-    strain = np.asarray(strain)
-    ns = len(strain)
-    if isinstance(window, tuple):
-        window = sp.signal.windows.get_window(window, ns)
-    else:
-        window = np.asarray(window)
-    hh = np.fft.rfft(strain * window)
-    ff = np.fft.rfftfreq(ns, d=at)
-    af = ff[1]  # Frequency spacing
-
-    # Lowest and highest frequency cut-offs taken from the given psd.
-    f_min, f_max = psd[0][[0,-1]]
-    i_min, i_max = _psd_bin_bounds(ff, ns, f_min, f_max)
-    if i_max <= i_min:
-        return 0.0
-
-    hh = hh[i_min:i_max]
-    ff = ff[i_min:i_max]
-
-    # SNR
-    psd_interp = sp.interpolate.interp1d(*psd, bounds_error=True)(ff)
-    sum_ = np.sum(np.abs(hh)**2 / psd_interp)
-    snr = np.sqrt(4 * at**2 * af * sum_)
-
-    return snr
+    power = inner_product_weighted(strain, strain, at=at, psd=psd, window=window)
+    return np.sqrt(power)
