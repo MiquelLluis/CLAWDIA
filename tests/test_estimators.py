@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 from scipy.signal.windows import get_window
@@ -128,6 +130,13 @@ def test_structural_similarity_has_known_value_and_is_symmetric():
 
 
 class TestInnerProductWeighted:
+    @pytest.mark.parametrize("window", [np.ones(31), np.ones((32, 1)), np.ones(32) * 1j])
+    def test_invalid_window_samples(self, window):
+        """Reject windows that would broadcast incorrectly or produce complex data."""
+        signal = np.arange(32)
+        with pytest.raises(ValueError, match="one real value per sample"):
+            estimators.inner_product_weighted(signal, signal, at=1 / 32, window=window)
+
     def test_matches_bin_centred_fft_result(self, bin_centred_8hz_sinusoid):
         """Check the physical self-inner-product with unit and constant PSDs."""
         signal, sample_rate, amplitude = bin_centred_8hz_sinusoid
@@ -619,6 +628,39 @@ class TestSnr:
         assert estimators.snr(
             signal, at=1 / 8, psd=psd, window=get_window("hann", len(signal))
         )**2 == pytest.approx(0.5**2 / 2, rel=FFT_TOL, abs=0)
+
+
+@pytest.mark.parametrize("window", ["hann", ("tukey", 0.5), 4.0])
+def test_window_samples_match_specification(window):
+    """Explicit samples and the corresponding SciPy window give the same estimates."""
+    x, y = np.random.default_rng(42).normal(size=(2, 32))
+    samples = get_window(window, len(x))
+    psd = np.array([[2.5, 14.0], [1.0, 3.0]])
+    for estimator, signals in [
+        (estimators.snr, (x,)),
+        (estimators.inner_product_weighted, (x, y)),
+        (estimators.overlap, (x, y)),
+    ]:
+        expected = estimator(*signals, at=1 / 32, psd=psd, window=window)
+        actual = estimator(*signals, at=1 / 32, psd=psd, window=samples)
+        assert actual == pytest.approx(expected, rel=FFT_TOL, abs=0)
+
+
+def test_fft_reuse(flat_noise_psd):
+    """Transform each distinct signal only once per estimator call."""
+    x = np.arange(32)
+    y = x[::-1]
+    with patch.object(np.fft, "rfft", wraps=np.fft.rfft) as rfft:
+        estimators.snr(x, at=1 / 32, psd=flat_noise_psd)
+        assert rfft.call_count == 1
+
+        rfft.reset_mock()
+        assert estimators.overlap(x, x) == 1.0
+        assert rfft.call_count == 1
+
+        rfft.reset_mock()
+        estimators.overlap(x, y, at=1 / 32, psd=flat_noise_psd)
+        assert rfft.call_count == 2
 
 
 @pytest.mark.parametrize("sample_rate", [64.0, 128.0], ids=["64-Hz", "128-Hz"])
