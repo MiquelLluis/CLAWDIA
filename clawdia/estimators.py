@@ -34,33 +34,60 @@ def ssim(x, y):
 
     Reference values:
 
-         1 → Perfect similarity.
-         0 → No similarity.
-        -1 → Perfect anti-correlation.
+def ssim(x, y):
+    """Compute the structural similarity index (SSIM) of two signals.
+
+    Originally developed as a perceptual metric for image quality assessment
+    [1]_, SSIM measures similarity by comparing luminance, contrast, and
+    structure [2]_. For one-dimensional signals, these components are based on
+    the means, standard deviations, and covariance of the signals.
 
     Parameters
     ----------
-    x : array_like
-        Input signal or image. Must be of the same shape as `y`.
-    y : array_like
-        Input signal or image. Must be of the same shape as `x`.
+    x, y : ndarray of shape (n_samples,)
+        Real-valued signals of equal length.
 
     Returns
     -------
-    res : float
-        The Structural Similarity Index Measure between the signals `x` and `y`.
+    float
+        Identical signals reach the maximum SSIM score of 1. The theoretical
+        lower bound is -1. For zero-mean signals, negative scores indicate
+        anti-correlation and scores close to -1 indicate nearly perfect
+        anti-correlation.
 
-    References
-    ----------
-    .. [1] Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004). 
-        Image quality assessment: From error visibility to structural similarity. 
-        IEEE Transactions on Image Processing, 13(4), 600-612.
-    .. [2] https://en.wikipedia.org/wiki/Structural_similarity
+    See Also
+    --------
+    dssim : Convert structural similarity to dissimilarity.
+    match : Compare waveforms after maximising over time and phase shifts.
 
     Notes
     -----
-    The stabilising constants currently assume a signal data range of one.
+    SSIM measures reconstruction fidelity at a fixed time and phase alignment.
+    A phase difference of about 90 degrees can give two otherwise identical
+    gravitational waveforms an SSIM at or near zero. To identify a signal when
+    its arrival time and global phase are unknown, use :func:`match`, which
+    maximises the normalised correlation over both shifts.
     
+    This implementation computes the statistics over the entire signals. The
+    original image-based formulation evaluates similarity over local windows
+    [1]_.
+
+    The stabilising constants assume a signal data range of one. The result is
+    sensitive to the amplitude scale of the input signals, particularly when
+    their variance is small compared with the stabilising constants.
+
+    For zero-mean signals of equal variance, SSIM approximates the Pearson
+    correlation coefficient when the stabilising constants are negligible. If
+    the signal means have opposite signs, the luminance term can make SSIM
+    negative even for positively correlated signals.
+
+    References
+    ----------
+    .. [1] Wang, Z., Bovik, A. C., Sheikh, H. R., and Simoncelli, E. P.
+           (2004). Image quality assessment: From error visibility to
+           structural similarity. IEEE Transactions on Image Processing,
+           13(4), 600–612.
+    .. [2] https://en.wikipedia.org/wiki/Structural_similarity
     """
     mux = x.mean()
     muy = y.mean()
@@ -81,13 +108,22 @@ def ssim(x, y):
 
 
 def dssim(x, y):
-    """Structural Dissimilarity.
-    
-    Reference values:
+    """Compute structural dissimilarity between two signals.
 
-        0 → Perfect correlation.
-        ½ → No correlation.
-        1 → Perfect anticorrelation.
+    Parameters
+    ----------
+    x, y : ndarray of shape (n_samples,)
+        Real-valued signals of equal length.
+
+    Returns
+    -------
+    float
+        Half of one minus the structural similarity. Identical signals
+        score 0.
+
+    See Also
+    --------
+    ssim : Structural similarity index.
     """
     return (1 - ssim(x, y)) / 2
 
