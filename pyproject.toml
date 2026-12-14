@@ -7,7 +7,7 @@ name = "CLAWDIA"
 version = "0.6.0.dev0"
 description = "A Python package for Gravitational-Wave signal analysis via Sparse Dictionary Learning."
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.11,<3.13"
 license = { text = "MIT" }
 authors = [
     { name = "Miquel Lluís Llorens Monteagudo", email = "miquel.llorens@uv.es" }
