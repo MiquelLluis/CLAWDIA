@@ -13,12 +13,7 @@ _rtol = 4 * float(np.finfo(float).eps)
 
 
 class BoundaryError(ValueError):
-    """Exception raised when a boundary condition is violated.
-    
-    This exception is a subclass of `ValueError` and is used to signal
-    issues with input values exceeding or falling below defined boundaries.
-    
-    """
+    """Indicate an interval that fails to bracket a zero boundary."""
 
 
 def abs_normalise(array, axis=-1):
