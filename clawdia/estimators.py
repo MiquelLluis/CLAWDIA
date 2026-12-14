@@ -198,9 +198,10 @@ def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
         spectral density (PSD) values in the second row. The PSD is
         linearly interpolated onto the included FFT bins. By default,
         use unit frequency weights.
-    window : str or tuple or float, optional
-        Window specification passed to
-        :func:`scipy.signal.windows.get_window`. The default is ``'hann'``.
+    window : str, tuple, float or array_like, optional
+        Window specification for :func:`scipy.signal.windows.get_window`
+        or a one-dimensional array of real window values, one per sample.
+        The default is ``'hann'``.
 
     Returns
     -------
@@ -232,6 +233,13 @@ def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
     .. [1] Badger et al. (2022), Eq. 12.
            https://doi.org/10.48550/arXiv.2210.06194
     """
+    return _weighted_inner_product(
+        x, y, at=at, psd=psd, window=window, normalise=False
+    )
+
+
+def _weighted_inner_product(x, y, *, at, psd, window, normalise):
+    """Compute the inner product, reusing both spectra for normalisation."""
     ns = len(x)
     if ns != len(y):
         raise ValueError("both 'x' and 'y' must be of the same length")
@@ -239,11 +247,14 @@ def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
         raise ValueError("'x' cannot be complex")
     if not np.isrealobj(y):
         raise ValueError("'y' cannot be complex")
-    
-    w_array = sp.signal.windows.get_window(window, ns)
-    
-    hx = at * np.fft.rfft(x * w_array)
-    hy = at * np.fft.rfft(y * w_array)
+
+    if isinstance(window, tuple) or np.isscalar(window):
+        w_array = sp.signal.windows.get_window(window, ns)
+    else:
+        w_array = np.asarray(window)
+        if w_array.shape != (ns,) or not np.isrealobj(w_array):
+            raise ValueError("'window' must contain one real value per sample")
+
     ff = np.fft.rfftfreq(ns, d=at)
     af = ff[1]  # Frequency spacing
 
@@ -285,10 +296,9 @@ def overlap(x, y, *, at=1.0, psd=None, window=('tukey', 0.5)):
     psd : ndarray of shape (2, n_frequencies), optional
         Frequencies in Hz and one-sided PSD values, as in
         `inner_product_weighted`. By default, use unit frequency weights.
-    window : str or tuple or float, optional
-        Window specification passed to
-        :func:`scipy.signal.windows.get_window`. The default is
-        ``('tukey', 0.5)``.
+    window : str, tuple, float or array_like, optional
+        Window specification or explicit window values, as in
+        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
 
     Returns
     -------
@@ -345,10 +355,9 @@ def doverlap(x, y, *, at, psd=None, window=('tukey', 0.5)):
         Sample interval in seconds.
     psd : ndarray of shape (2, n_frequencies), optional
         Frequencies in Hz and one-sided PSD values, as in `overlap`.
-    window : str or tuple or float, optional
-        Window specification passed to
-        :func:`scipy.signal.windows.get_window`. The default is
-        ``('tukey', 0.5)``.
+    window : str, tuple, float or array_like, optional
+        Window specification or explicit window values, as in
+        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
 
     Returns
     -------
