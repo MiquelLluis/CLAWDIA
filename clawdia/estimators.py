@@ -357,9 +357,10 @@ def overlap(x, y, *, at=1.0, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     The overlap is :math:`(x|y) / \sqrt{(x|x)(y|y)}`, using the frequency band
     and endpoint exclusions of :func:`inner_product_weighted`.
     """
-    return _weighted_inner_product(
-        x, y, at=at, psd=psd, window=window, normalise=True
+    compare = _prepare_inner_product(
+        y, at=at, psd=psd, window=window, normalise=True
     )
+    return compare(x)
 
 
 def doverlap(x, y, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
@@ -387,7 +388,23 @@ def doverlap(x, y, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     --------
     overlap : Compute the normalised overlap.
     """
-    return (1 - overlap(x, y, at=at, psd=psd, window=window)) / 2
+    loss = _doverlap_loss(y, at=at, psd=psd, window=window)
+    return loss(x)
+
+
+def _doverlap_loss(reference, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
+    """Prepare the fixed reference only when a candidate needs scoring."""
+    compare = None
+
+    def loss(x):
+        nonlocal compare
+        if compare is None:
+            compare = _prepare_inner_product(
+                reference, at=at, psd=psd, window=window, normalise=True
+            )
+        return (1 - compare(x)) / 2
+
+    return loss
 
 
 @overload

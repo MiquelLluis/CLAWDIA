@@ -960,8 +960,10 @@ class DictionarySpams:
             _worst = 0.5
             _eps = 1e-2    # start a hair above worst
         elif loss_func == 'overlap':
-            lossf = lambda x: estimators.doverlap(x, reference_, at=1)
-            _worst = 0.5   # dOverlap in [0, ~0.5] in practice; theoretical worst = 1.0 for full anticorrelation
+            # The closure inside `_doverlap_loss` reuses the FFT of the
+            # reference.
+            lossf = estimators._doverlap_loss(reference_, at=1)
+            _worst = 0.5   # dOverlap ϵ [0, ~0.5] in practice; theoretical worst = 1.0 for full anticorrelation
             _eps = 1e-3    # keep this very close to 0.5
         elif callable(loss_func):
             lossf = lambda x: loss_func(x, reference_)
