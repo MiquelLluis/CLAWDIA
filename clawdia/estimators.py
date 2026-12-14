@@ -146,11 +146,6 @@ def residual_l2_norm(x, y):
     return np.linalg.norm(x - y)
 
 
-def softmax(x, axis=None):
-    """Softmax probability distribution."""
-    return sp.special.softmax(x, axis=axis)
-
-
 def _psd_bin_bounds(ff, n_samples, f_min, f_max):
     """Select the FFT bins for a supplied PSD band."""
     # Begin at the first usable bin covered by the PSD interpolation grid.
