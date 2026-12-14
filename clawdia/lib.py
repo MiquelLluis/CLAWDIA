@@ -501,7 +501,27 @@ def extract_patches(
     return (patches, coefs) if return_norm_coefs else patches
 
 
-def reconstruct_from_patches_1d(patches, step):
+def merge_patches(patches, step):
+    """Reassemble a signal by averaging overlapping patches.
+
+    Parameters
+    ----------
+    patches : array_like of shape (n_patches, patch_size)
+        Nonempty sequence of patches in start order, with a floating or
+        complex dtype.
+    step : int
+        Spacing in samples between consecutive patches. Must be between one
+        and the patch length, inclusive.
+
+    Returns
+    -------
+    ndarray
+        Merged signal of length ``(n_patches - 1) * step + patch_size``.
+
+    See Also
+    --------
+    extract_patches : Extract patches from a signal.
+    """
     patches = np.asarray(patches)
     if patches.ndim != 2 or patches.shape[0] == 0 or patches.shape[1] == 0:
         raise ValueError("'patches' must be a non-empty 2d-array")

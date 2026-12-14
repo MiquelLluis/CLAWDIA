@@ -360,7 +360,7 @@ class DictionarySpams:
         )
         patches = ((self.components.T @ code) * norms).T
 
-        signal_rec = lib.reconstruct_from_patches_1d(patches, step)[:signal.size]
+        signal_rec = lib.merge_patches(patches, step)[:signal.size]
 
         return signal_rec, code
 
@@ -430,7 +430,7 @@ class DictionarySpams:
 
         reconstructions = np.empty_like(strains)
         for i in range(ns):
-            reconstruction = lib.reconstruct_from_patches_1d(patches[i], step)
+            reconstruction = lib.merge_patches(patches[i], step)
             reconstructions[i] = reconstruction[:strains.shape[1]]
 
         return reconstructions
