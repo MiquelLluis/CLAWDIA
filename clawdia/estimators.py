@@ -4,12 +4,12 @@ from typing import Literal, overload
 
 import numpy as np
 import scipy as sp
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 _DEFAULT_OVERLAP_WINDOW = ('tukey', 0.5)
 
 
-def mse(x, y):
+def mse(x: NDArray, y: NDArray) -> float:
     """Compute the mean squared error between two arrays.
 
     Parameters
@@ -29,7 +29,7 @@ def mse(x, y):
     return float(np.mean((x-y)**2))
 
 
-def medse(x, y):
+def medse(x: NDArray, y: NDArray) -> float:
     """Compute the median squared error between two arrays.
 
     Parameters
@@ -49,7 +49,7 @@ def medse(x, y):
     return float(np.median((x-y)**2))
 
 
-def ssim(x, y):
+def ssim(x: NDArray, y: NDArray) -> float:
     """Compute the structural similarity index (SSIM) of two signals.
 
     Originally developed as a perceptual metric for image quality assessment
@@ -122,7 +122,7 @@ def ssim(x, y):
     return res
 
 
-def dssim(x, y):
+def dssim(x: NDArray, y: NDArray) -> float:
     """Compute structural dissimilarity between two signals.
 
     Parameters
@@ -143,7 +143,7 @@ def dssim(x, y):
     return (1 - ssim(x, y)) / 2
 
 
-def residual_l2_norm(x, y):
+def residual_l2_norm(x: NDArray, y: NDArray) -> float:
     """Compute the L2 norm of the difference between two signals.
 
     Parameters
@@ -156,10 +156,12 @@ def residual_l2_norm(x, y):
     float
         Euclidean norm of the difference.
     """
-    return np.linalg.norm(x - y)
+    return float(np.linalg.norm(x - y))
 
 
-def _psd_bin_bounds(ff, n_samples, f_min, f_max):
+def _psd_bin_bounds(
+    ff: NDArray, *, n_samples: int, f_min: float, f_max: float
+) -> tuple[int, int]:
     """Select positive-frequency FFT bins for a PSD band.
 
     Parameters
@@ -186,7 +188,14 @@ def _psd_bin_bounds(ff, n_samples, f_min, f_max):
     return start, stop
 
 
-def inner_product_weighted(x, y, *, at, psd=None, window='hann'):
+def inner_product_weighted(
+    x: ArrayLike,
+    y: ArrayLike,
+    *,
+    at: float,
+    psd: NDArray | None = None,
+    window: _WindowSpec | ArrayLike = 'hann',
+) -> float:
     """Compute a noise-weighted inner product between two signals.
 
     Parameters
