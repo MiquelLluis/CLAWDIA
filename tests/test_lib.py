@@ -408,4 +408,4 @@ def test_extract_and_reconstruct_patches_round_trip(dtype):
 )
 def test_reconstruct_from_patches_rejects_invalid_geometry(patches, step):
     with pytest.raises(ValueError):
-        lib.merge_patches(patches, step)
+        lib.merge_patches(patches, step=step)

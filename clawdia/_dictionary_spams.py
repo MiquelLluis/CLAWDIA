@@ -392,7 +392,7 @@ class DictionarySpams:
         )
         patches = ((self.components.T @ code) * norms).T
 
-        signal_rec = lib.merge_patches(patches, step)[:signal.size]
+        signal_rec = lib.merge_patches(patches, step=step)[:signal.size]
 
         return signal_rec, code
 
@@ -515,7 +515,7 @@ class DictionarySpams:
 
         reconstructions = np.empty_like(strains)
         for i in range(ns):
-            reconstruction = lib.merge_patches(patches[i], step)
+            reconstruction = lib.merge_patches(patches[i], step=step)
             reconstructions[i] = reconstruction[:strains.shape[1]]
 
         return reconstructions
@@ -655,7 +655,7 @@ class DictionarySpams:
             if TYPE_CHECKING:
                 assert self.a_length is not None
             patches_per_signal, _ = lib._patch_grid(
-                signals.shape[1], self.a_length, step, allow_padding=True
+                signals.shape[1], patch_size=self.a_length, step=step, allow_padding=True
             )
             bytes_per_signal = patches_per_signal * int(self.a_length) * signals.itemsize
             signals_in_budget = _RECONSTRUCTION_PATCH_TARGET_BYTES // bytes_per_signal
