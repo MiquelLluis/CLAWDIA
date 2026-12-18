@@ -3,7 +3,8 @@
 import time
 import warnings
 from copy import deepcopy
-from typing import Any
+from os import PathLike
+from typing import TYPE_CHECKING, Any, BinaryIO, Literal, Self, overload
 
 import numpy as np
 import scipy.optimize
@@ -1090,7 +1091,7 @@ class DictionarySpams:
 
         return rec, l_opt, loss
 
-    def save(self, file):
+    def save(self, file: str | PathLike[str] | BinaryIO) -> None:
         """Save the dictionary state to a NumPy archive.
 
         Store the SPAMS training state as separate arrays and an iteration
@@ -1110,7 +1111,7 @@ class DictionarySpams:
         """
         save_state(file, vars(self), dictionary_type='DictionarySpams')
 
-    def copy(self):
+    def copy(self) -> Self:
         """Create an independent copy of the dictionary.
 
         Returns
@@ -1120,7 +1121,7 @@ class DictionarySpams:
         """
         return deepcopy(self)
     
-    def reset(self):
+    def reset(self) -> None:
         """Restore the initial atoms and clear the training state.
 
         The current regularisation parameter and iteration count remain
