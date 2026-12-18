@@ -2,11 +2,13 @@
 
 import itertools as it
 from colorsys import hls_to_rgb, rgb_to_hls
+from typing import Any
 
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import Colormap, LinearSegmentedColormap
+from matplotlib.figure import Figure
+from numpy.typing import ArrayLike
 
 from . import lib
 
@@ -147,7 +149,13 @@ def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None
         return None
 
 
-def plot_dictionary(atoms, c=None, ylim=None, **plot_kw):
+def plot_dictionary(
+    atoms: ArrayLike,
+    *,
+    c: int | None = None,
+    ylim: tuple[float, float] | None = None,
+    **plot_kw: Any,
+) -> Figure:
     """Plot dictionary atoms in a square grid.
 
     Parameters
@@ -195,7 +203,9 @@ def plot_dictionary(atoms, c=None, ylim=None, **plot_kw):
     return fig
 
 
-def _desaturate_cmap(cmap, *, desaturation_factor, brightness_boost):
+def _desaturate_cmap(
+    cmap: Colormap, *, desaturation_factor: float, brightness_boost: float
+) -> LinearSegmentedColormap:
     """Reduce saturation and increase lightness in a colormap.
 
     Parameters
