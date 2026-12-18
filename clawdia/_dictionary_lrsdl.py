@@ -26,13 +26,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
     Parameters
     ----------
-    lambd : float, optional
-        Weight of the sparsity penalty :math:`\lambda \|X\|_1`. The
-        default is 0.01.
-    lambd2 : float, optional
+    lambd : float
+        Weight of the sparsity penalty :math:`\lambda \|X\|_1`.
+    lambd2 : float
         Weight of the shared-code similarity penalty
         :math:`(\lambda_2 / 2) \|X^0 - M^0\|^2`, which encourages the
-        shared coefficients to be close to their mean. The default is 0.01.
+        shared coefficients to be close to their mean.
     eta : float, optional
         Weight of the nuclear-norm penalty :math:`\eta \|D^0\|_*`, which
         promotes low rank in the shared dictionary. The default is 0.0001.
@@ -97,10 +96,10 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
     """
     def __init__(
         self,
-        lambd: float = 0.01,
-        lambd2: float = 0.01,
-        eta: float = 0.0001,
         *,
+        lambd: float,
+        lambd2: float,
+        eta: float = 0.0001,
         k: int,
         k0: int,
     ) -> None:
@@ -372,21 +371,21 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
     @overload
     def _predict(
-        self, Y: NDArray, loss_mat: Literal[False] = False
+        self, Y: NDArray, *, loss_mat: Literal[False] = False
     ) -> NDArray[np.intp]: ...
 
     @overload
     def _predict(
-        self, Y: NDArray, loss_mat: Literal[True]
+        self, Y: NDArray, *, loss_mat: Literal[True]
     ) -> tuple[NDArray[np.intp], NDArray[np.float64]]: ...
 
     @overload
     def _predict(
-        self, Y: NDArray, loss_mat: bool
+        self, Y: NDArray, *, loss_mat: bool
     ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]: ...
 
     def _predict(
-        self, Y: NDArray, loss_mat: bool = False
+        self, Y: NDArray, *, loss_mat: bool = False
     ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]:
         """Classify windows by minimum sparse-coding loss.
 

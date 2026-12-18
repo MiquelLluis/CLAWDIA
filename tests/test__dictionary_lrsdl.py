@@ -43,7 +43,7 @@ def reference_model(reference_config):
 @pytest.fixture
 def minimal_model():
     """Provide orthogonal class atoms with analytical one-coordinate LASSO losses."""
-    model = DictionaryLRSDL(lambd=0.01, k=1, k0=0)
+    model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
     model.D = np.eye(2)
     model.D0 = np.empty((2, 0))  # No shared dictionary.
     model.D_range = np.array([0, 1, 2])
@@ -69,7 +69,7 @@ class TestFit:
     @pytest.mark.parametrize("k0", [0, 1])
     def test_retention_preserves_loss_and_predictions(self, small_training_data, k0):
         signals, labels = small_training_data
-        model = DictionaryLRSDL(k=1, k0=k0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=k0)
         options = {"y_true": labels, "l_atoms": 2, "iterations": 2, "random_seed": 7}
         assert model.training_loss is None
         with pytest.raises(RuntimeError, match="training loss"):
@@ -111,13 +111,13 @@ class TestFit:
     )
     def test_validates_labels(self, small_training_data, labels, error, message):
         signals, _ = small_training_data
-        model = DictionaryLRSDL(k=1, k0=0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         with pytest.raises(error, match=message):
             model.fit(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
 
 
     def test_validates_signal_shape_and_atom_length(self):
-        model = DictionaryLRSDL(k=1, k0=0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         with pytest.raises(ValueError, match="2d-array"):
             model.fit(
                 np.ones(4),
@@ -137,7 +137,7 @@ class TestFit:
     def test_extracts_exact_windows_and_labels(self):
         signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
         labels = np.array([2, 1])
-        model = DictionaryLRSDL(k=1, k0=0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         model.fit(
             signals,
             y_true=labels,
@@ -162,7 +162,7 @@ class TestFit:
             ]
         )  # fmt: skip
         labels = np.array([1, 2])
-        model = DictionaryLRSDL(k=1, k0=0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         model.fit(
             signals,
             y_true=labels,
@@ -193,7 +193,7 @@ class TestFit:
             [[4.0, 0.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0],  # Class 1 signal
              class_2_signal]
         )
-        model = DictionaryLRSDL(k=2, k0=0)
+        model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=2, k0=0)
         # Class 1 keeps all four windows.
         # Class 2 still needs two of its own windows after filtering.
         with pytest.raises(ValueError, match=rf"class 2 has {retained_count} < k=2"):
@@ -224,7 +224,7 @@ class TestFit:
         # even if the backend draws random numbers and then raises.
         incoming_state = np.random.get_state()
         try:
-            model = DictionaryLRSDL(k=1, k0=0)
+            model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
             fit_options = {
                 "y_true": labels,
                 "l_atoms": 2,
@@ -338,7 +338,9 @@ class TestPredict:
     def test_rejects_invalid_inputs(
         self, minimal_model, signals, offset, fitted, error, message
     ):
-        model = minimal_model if fitted else DictionaryLRSDL(k=1, k0=0)
+        model = (
+            minimal_model if fitted else DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
+        )
         with pytest.raises(error, match=message):
             model.predict(signals, offset=offset)
 

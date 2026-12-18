@@ -8,7 +8,7 @@ from clawdia.pipeline import Pipeline
 @pytest.fixture
 def classifier():
     """Use the first two coordinate axes as class atoms of length three."""
-    model = DictionaryLRSDL(lambd=0.01, k=1, k0=0)
+    model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
     model.D = np.eye(3, 2)
     model.D_range = np.array([0, 1, 2])
     model.num_classes = 2
