@@ -228,7 +228,7 @@ class DictionarySpams:
         self.mode_lasso = mode_lasso
         self.identifier = identifier
 
-        self._check_initial_parameters(signal_pool, ignore_completeness)
+        self._check_initial_parameters(signal_pool, ignore_completeness=ignore_completeness)
 
         # Explicit initial dictionary (trained or not).
         if self.dict_init is not None:
@@ -252,6 +252,7 @@ class DictionarySpams:
     def train(
         self,
         patches: NDArray,
+        *,
         lambda1: float | None = None,
         n_iter: int | None = None,
         warm_start: bool = False,
@@ -1139,7 +1140,9 @@ class DictionarySpams:
         self.n_train = None
         self.t_train = None
 
-    def _check_initial_parameters(self, signal_pool, ignore_completeness):
+    def _check_initial_parameters(
+        self, signal_pool: NDArray | None, *, ignore_completeness: bool
+    ) -> None:
         # Explicit initial dictionary.
         if self.dict_init is not None:
             if not isinstance(self.dict_init, np.ndarray):
@@ -1164,7 +1167,7 @@ class DictionarySpams:
             if not signal_pool.flags.c_contiguous:
                 raise ValueError("'signal_pool' must be a C-contiguous array")
             
-            if None in (self.a_length, self.d_size):
+            if self.a_length is None or self.d_size is None:
                 raise TypeError(
                     "'a_length' and 'd_size' must be explicitly provided along 'signal_pool'"
                 )
