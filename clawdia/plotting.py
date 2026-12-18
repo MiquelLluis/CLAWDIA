@@ -6,6 +6,7 @@ from colorsys import hls_to_rgb, rgb_to_hls
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 
 from . import lib
 
@@ -221,4 +222,4 @@ def _desaturate_cmap(cmap, *, desaturation_factor, brightness_boost):
         r, g, b = hls_to_rgb(h, l, s)  # Convert back to RGB
         modified_colors.append((r, g, b, a))  # Add the alpha channel back
 
-    return mpl.colors.LinearSegmentedColormap.from_list("DesaturatedBrightenedBlues", modified_colors)
+    return LinearSegmentedColormap.from_list("DesaturatedBrightenedBlues", modified_colors)
