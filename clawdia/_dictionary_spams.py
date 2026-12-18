@@ -191,6 +191,7 @@ class DictionarySpams:
     """
     def __init__(
         self,
+        *,
         dict_init: NDArray | None = None,
         model: dict[str, Any] | None = None,
         signal_pool: NDArray | None = None,
@@ -365,7 +366,7 @@ class DictionarySpams:
                 self.t_train = tac - tic
 
     def _reconstruct_single(
-        self, signal: NDArray, sc_lambda: float, step: int = 1, **kwargs_lasso: Any
+        self, signal: NDArray, sc_lambda: float, *, step: int = 1, **kwargs_lasso: Any
     ) -> tuple[NDArray, csc_matrix]:
         # TODO: Add kwarg option to disable the patch normalisation.
         # This might be usefull for tasks such detection or when a heavy
@@ -426,7 +427,7 @@ class DictionarySpams:
         if not isinstance(signal, np.ndarray):
             raise TypeError("'signal' must be a numpy array")
 
-        signal_rec, code = self._reconstruct_single(signal, sc_lambda, step, **kwargs)
+        signal_rec, code = self._reconstruct_single(signal, sc_lambda, step=step, **kwargs)
 
         if normed and signal_rec.any():
             norm = np.max(np.abs(signal_rec))
