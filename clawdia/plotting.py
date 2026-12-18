@@ -1,20 +1,33 @@
 """Plot confusion matrices and sparse dictionary atoms."""
 
 import itertools as it
+from collections.abc import Sequence
 from colorsys import hls_to_rgb, rgb_to_hls
-from typing import Any
+from typing import Any, Literal, TypeAlias
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, LinearSegmentedColormap
 from matplotlib.figure import Figure
 from numpy.typing import ArrayLike
 
 from . import lib
 
+_ConfusionMode: TypeAlias = Literal['both', 'absolute', 'percent']
 
-def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None,
-                   cmap="PaleBlues", **kwargs):
+
+def plot_confusion(
+    cmat: ArrayLike,
+    *,
+    ax: Axes | None = None,
+    labels: Sequence[str] | None = None,
+    mode: _ConfusionMode = 'both',
+    vmin: float | None = None,
+    vmax: float | None = None,
+    cmap: str | Colormap = "PaleBlues",
+    **kwargs: Any,
+) -> Figure | None:
     """Plot a confusion matrix annotated with counts, percentages or both.
 
     Cell colours show the fraction of samples in each true class assigned
