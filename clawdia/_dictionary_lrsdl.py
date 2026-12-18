@@ -411,13 +411,18 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             Sparse-coding losses for all classes. Returned only when
             `loss_mat` is True.
         """
+        shared_atoms = None
+        if self.k0 > 0:
+            shared_atoms = self.D0
+            if shared_atoms is None:
+                raise RuntimeError("The trained dictionary is missing its shared atoms.")
+
         N = Y.shape[1]
         E = np.zeros((self.num_classes, N))
         for c in range(self.num_classes):
-            # Dc in D only
-            Dc_ = dictol.utils.get_block_col(self.D, c, self.D_range)
-            # Dc in D and D0
-            Dc = np.hstack((Dc_, self.D0)) if self.k0 > 0 else Dc_
+            Dc = dictol.utils.get_block_col(self.D, c, self.D_range)
+            if shared_atoms is not None:
+                Dc = np.hstack((Dc, shared_atoms))
             lasso = dictol.optimize.Lasso(Dc, lambd=self.lambd)
             lasso.fit(Y)
             Xc = lasso.solve()
@@ -499,7 +504,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         Raises
         ------
         RuntimeError
-            If the dictionary has not been trained.
+            If the dictionary has not been trained or its configured shared
+            atoms are missing.
         ValueError
             If the samples used for classification have zero L2 norm.
 
