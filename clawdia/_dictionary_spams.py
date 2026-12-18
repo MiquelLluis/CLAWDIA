@@ -484,7 +484,15 @@ class DictionarySpams:
 
         return (signal_rec, code) if with_code else signal_rec
 
-    def _reconstruct_batch(self, strains, *, sc_lambda, step=1, normed_windows=True, **kwargs):
+    def _reconstruct_batch(
+        self,
+        strains: NDArray,
+        *,
+        sc_lambda: float,
+        step: int = 1,
+        normed_windows: bool = True,
+        **kwargs: Any,
+    ) -> NDArray:
         ns = strains.shape[0]
 
         patches, norms = lib.extract_patches(
@@ -511,7 +519,16 @@ class DictionarySpams:
 
         return reconstructions
 
-    def reconstruct_batch(self, signals, sc_lambda, out=None, step=1, normed=True, **kwargs):
+    def reconstruct_batch(
+        self,
+        signals: NDArray,
+        sc_lambda: float,
+        *,
+        out: NDArray | None = None,
+        step: int = 1,
+        normed: bool = True,
+        **kwargs: Any,
+    ) -> NDArray:
         """Reconstruct a batch of signals in a single sparse-coding call.
 
         Reassemble each signal by averaging its overlapping reconstructed
@@ -569,9 +586,18 @@ class DictionarySpams:
 
         return out
 
-    def reconstruct_minibatch(self,
-            signals, *, sc_lambda, step=1, batchsize=None, normed=True,
-            normed_windows=True, verbose=True, **kwargs):
+    def reconstruct_minibatch(
+        self,
+        signals: NDArray,
+        *,
+        sc_lambda: float,
+        step: int = 1,
+        batchsize: int | None = None,
+        normed: bool = True,
+        normed_windows: bool = True,
+        verbose: bool = True,
+        **kwargs: Any,
+    ) -> NDArray:
         """Reconstruct signals with sparse coding in minibatches.
 
         Apply the same reconstruction as :meth:`reconstruct_batch` to groups
@@ -668,14 +694,14 @@ class DictionarySpams:
         self,
         signal: NDArray,
         *,
-        margin: int|tuple|list|NDArray,
-        lambda_lims: tuple|list,
+        margin: int | tuple[int, int] | list[int] | NDArray,
+        lambda_lims: tuple[float, float] | list[float],
         step: int = 1,
-        normed=True,
-        full_output=False,
-        kwargs_bisect=None,
-        kwargs_lasso=None
-    ) -> tuple[NDArray, NDArray, NDArray] | NDArray:
+        normed: bool = True,
+        full_output: bool = False,
+        kwargs_bisect: dict[str, Any] | None = None,
+        kwargs_lasso: dict[str, Any] | None = None,
+    ) -> NDArray | tuple[NDArray, csc_matrix | None, dict[str, Any]]:
         """Reconstruct a signal with background noise suppression as the priority.
 
         Choose the sparse-coding regularisation parameter automatically from
@@ -929,17 +955,17 @@ class DictionarySpams:
 
     def reconstruct_loss_optimised(
         self,
-        strain,
+        strain: NDArray,
         *,
-        reference,
-        step=1,
-        limits=None,
+        reference: NDArray,
+        step: int = 1,
+        limits: tuple[int, ...] | list[int] | NDArray[np.integer[Any]] | None = None,
         loss_func='overlap',
-        normed=True,
-        kwargs_minimize=None,
-        kwargs_lasso=None,
-        verbose=False
-    ):
+        normed: bool = True,
+        kwargs_minimize: dict[str, Any] | None = None,
+        kwargs_lasso: dict[str, Any] | None = None,
+        verbose: bool = False,
+    ) -> tuple[NDArray, float, float]:
         """Optimise a signal reconstruction against a reference.
 
         Choose the sparse-coding regularisation parameter by minimising a loss
