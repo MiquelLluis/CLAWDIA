@@ -802,8 +802,8 @@ class DictionarySpams:
                 f"got '{type(margin).__name__}'."
             )
         # Function to be bisected.
-        def fun(sc_lambda):
-            rec, _ = self._reconstruct_single(margin, sc_lambda, step, **kwargs_lasso)
+        def fun(sc_lambda: float) -> float:
+            rec, _ = self._reconstruct_single(margin, sc_lambda, step=step, **kwargs_lasso)
             return np.sum(np.abs(rec))
 
         try:
@@ -1096,9 +1096,9 @@ class DictionarySpams:
             # then rises linearly
             return intercept + slope * (l_rec_log - log_l_min)
 
-        best_evaluation = None
+        best_evaluation: tuple[float, float, NDArray] | None = None
 
-        def cost_function(l_rec_log):
+        def cost_function(l_rec_log: float) -> float:
             nonlocal best_evaluation
             l_rec = 10 ** l_rec_log  # Opitimizes lambda in log. space!
             rec = self.reconstruct(strain_, l_rec, step=step, normed=normed, **kwargs_lasso)
