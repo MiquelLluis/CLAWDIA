@@ -54,6 +54,16 @@ def test_pipeline_classifies_denoised_rows(classifier):
     np.testing.assert_allclose(losses, [0.00995, 0.00995], rtol=0, atol=1e-14)
 
 
+def test_pipeline_rejects_untrained_classifier():
+    with pytest.raises(ValueError, match="classification dictionary must be trained"):
+        Pipeline(
+            dico_den=DictionarySpams(dict_init=np.eye(3), ignore_completeness=True),
+            dico_den_params={},
+            dico_clas=DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0),
+            dico_clas_params={},
+        )
+
+
 def test_pipeline_rejects_longer_denoising_atoms(classifier):
     denoiser = DictionarySpams(dict_init=np.eye(4), ignore_completeness=True)
 

@@ -59,7 +59,7 @@ class Pipeline:
         dico_clas_params: dict[str, Any],
     ) -> None:
         if dico_clas.D is None:
-            raise ValueError("the classification dictionary must be fitted first")
+            raise ValueError("the classification dictionary must be trained first")
         if dico_den.components.shape[1] > dico_clas.D.shape[0]:
             raise ValueError(
                 "the length of the atoms of the denoising dictionary must be shorter"
