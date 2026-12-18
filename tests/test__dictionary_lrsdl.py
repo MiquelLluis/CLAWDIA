@@ -281,6 +281,12 @@ class TestTrain:
 
 
 class TestPredict:
+    def test_rejects_missing_shared_atoms(self, minimal_model):
+        minimal_model.k0 = 1
+        minimal_model.D0 = None
+        with pytest.raises(RuntimeError, match="missing its shared atoms"):
+            minimal_model.predict(np.eye(2))
+
     def test_classifies_controlled_atoms_and_does_not_mutate_input(
         self, minimal_model,
     ):
