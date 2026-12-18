@@ -3,7 +3,7 @@
 import itertools as it
 from collections.abc import Sequence
 from colorsys import hls_to_rgb, rgb_to_hls
-from typing import Any, Literal, TypeAlias
+from typing import Any, Literal, TypeAlias, overload
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -15,6 +15,34 @@ from numpy.typing import ArrayLike
 from . import lib
 
 _ConfusionMode: TypeAlias = Literal['both', 'absolute', 'percent']
+
+
+@overload
+def plot_confusion(
+    cmat: ArrayLike,
+    *,
+    ax: None = None,
+    labels: Sequence[str] | None = ...,
+    mode: _ConfusionMode = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    cmap: str | Colormap = ...,
+    **kwargs: Any,
+) -> Figure: ...
+
+
+@overload
+def plot_confusion(
+    cmat: ArrayLike,
+    *,
+    ax: Axes,
+    labels: Sequence[str] | None = ...,
+    mode: _ConfusionMode = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    cmap: str | Colormap = ...,
+    **kwargs: Any,
+) -> None: ...
 
 
 def plot_confusion(
