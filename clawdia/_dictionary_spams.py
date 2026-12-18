@@ -251,8 +251,16 @@ class DictionarySpams:
             )
             self.components = self.dict_init
 
-    def train(self, patches, lambda1=None, n_iter=None, warm_start=False,
-              verbose=False, threads=-1, **kwargs):
+    def train(
+        self,
+        patches: NDArray,
+        lambda1: float | None = None,
+        n_iter: int | None = None,
+        warm_start: bool = False,
+        verbose: bool = False,
+        threads: int = -1,
+        **kwargs: Any,
+    ) -> None:
         """Train the dictionary on fixed-length patches in place.
 
         A warm start continues from the current atoms and SPAMS training state.
