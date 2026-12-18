@@ -12,6 +12,9 @@ signals. Its :meth:`~DictionaryLRSDL.predict` method compares the sparse-coding
 losses across classes.
 """
 
+from os import PathLike
+from typing import BinaryIO
+
 import numpy as np
 
 from ._dictionary_io import load_state
@@ -21,7 +24,11 @@ from ._dictionary_spams import DictionarySpams
 __all__ = ['DictionaryLRSDL', 'DictionarySpams', 'load', 'save']
 
 
-def load(file, *, allow_pickle=False):
+def load(
+    file: str | PathLike[str] | BinaryIO,
+    *,
+    allow_pickle: bool = False,
+) -> DictionaryLRSDL | DictionarySpams:
     """Load a saved dictionary and restore its state.
 
     Parameters
@@ -122,7 +129,10 @@ def load(file, *, allow_pickle=False):
     return dico
 
 
-def save(file, dico):
+def save(
+    file: str | PathLike[str] | BinaryIO,
+    dico: DictionaryLRSDL | DictionarySpams,
+) -> None:
     """Save a dictionary to a NumPy archive.
 
     The archive records its format version in ``_format_version``, the
