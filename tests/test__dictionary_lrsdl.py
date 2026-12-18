@@ -325,21 +325,21 @@ class TestPredict:
 
 
     @pytest.mark.parametrize(
-        "signals, offset, fitted, error, message",
+        "signals, offset, trained, error, message",
         [
             (np.ones(2), 0, True, ValueError, "2d-array"),
             (np.ones((1, 1)), 0, True, ValueError, "enough samples"),
             (np.zeros((1, 2)), 0, True, ValueError, "non-zero L2 norm"),
             (np.ones((1, 2)), -1, True, ValueError, "non-negative"),
-            (np.ones((1, 2)), 0, False, RuntimeError, "must be fitted"),
+            (np.ones((1, 2)), 0, False, RuntimeError, "must be trained"),
         ],
-        ids=["1d-input", "too-short", "zero-norm", "negative-offset", "unfitted"],
+        ids=["1d-input", "too-short", "zero-norm", "negative-offset", "untrained"],
     )
     def test_rejects_invalid_inputs(
-        self, minimal_model, signals, offset, fitted, error, message
+        self, minimal_model, signals, offset, trained, error, message
     ):
         model = (
-            minimal_model if fitted else DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
+            minimal_model if trained else DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         )
         with pytest.raises(error, match=message):
             model.predict(signals, offset=offset)
