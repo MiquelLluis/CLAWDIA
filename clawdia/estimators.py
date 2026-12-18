@@ -329,7 +329,14 @@ def _prepare_inner_product(
     return evaluate
 
 
-def overlap(x, y, *, at=1.0, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
+def overlap(
+    x: ArrayLike,
+    y: ArrayLike,
+    *,
+    at: float = 1.0,
+    psd: NDArray | None = None,
+    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+) -> float:
     r"""Compute the normalised overlap between two signals.
 
     Parameters
@@ -384,7 +391,14 @@ def overlap(x, y, *, at=1.0, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     return compare(x)
 
 
-def doverlap(x, y, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
+def doverlap(
+    x: ArrayLike,
+    y: ArrayLike,
+    *,
+    at: float,
+    psd: NDArray | None = None,
+    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+) -> float:
     """Compute a dissimilarity from the normalised overlap.
 
     Parameters
@@ -413,11 +427,17 @@ def doverlap(x, y, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
     return loss(x)
 
 
-def _doverlap_loss(reference, *, at, psd=None, window=_DEFAULT_OVERLAP_WINDOW):
+def _doverlap_loss(
+    reference: ArrayLike,
+    *,
+    at: float,
+    psd: NDArray | None = None,
+    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+) -> Callable[[ArrayLike], float]:
     """Prepare the fixed reference only when a candidate needs scoring."""
     compare = None
 
-    def loss(x):
+    def loss(x: ArrayLike) -> float:
         nonlocal compare
         if compare is None:
             compare = _prepare_inner_product(
