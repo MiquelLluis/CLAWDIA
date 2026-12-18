@@ -455,7 +455,7 @@ def match(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: Literal[False] = False
 ) -> float: ...
 
@@ -467,7 +467,7 @@ def match(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: Literal[True]
 ) -> tuple[float, tuple[int, float]]: ...
 
@@ -479,7 +479,7 @@ def match(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: bool
 ) -> float | tuple[float, tuple[int, float]]: ...
 
@@ -490,7 +490,7 @@ def match(
     *,
     at: float = 1.0,
     psd: ArrayLike | None = None,
-    window: str | tuple | float | None = ('tukey', 0.5),
+    window: _WindowSpec | None = ('tukey', 0.5),
     return_lag: bool = False
 ) -> float | tuple[float, tuple[int, float]]:
     r"""Compute the cyclic match maximised over time and phase.
@@ -662,7 +662,7 @@ def imatch(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: Literal[False] = False
 ) -> float: ...
 
@@ -674,7 +674,7 @@ def imatch(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: Literal[True]
 ) -> tuple[float, tuple[int, float]]: ...
 
@@ -686,7 +686,7 @@ def imatch(
     *,
     at: float = ...,
     psd: ArrayLike | None = ...,
-    window: str | tuple | float | None = ...,
+    window: _WindowSpec | None = ...,
     return_lag: bool
 ) -> float | tuple[float, tuple[int, float]]: ...
 
@@ -697,7 +697,7 @@ def imatch(
     *,
     at: float = 1.0,
     psd: ArrayLike | None = None,
-    window: str | tuple | float | None = ('tukey', 0.5),
+    window: _WindowSpec | None = ('tukey', 0.5),
     return_lag: bool = False
 ) -> float | tuple[float, tuple[int, float]]:
     """Compute one minus the cyclic match.
