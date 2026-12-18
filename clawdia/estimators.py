@@ -725,7 +725,13 @@ def imatch(
     return 1 - result
 
 
-def snr(strain, *, psd, at, window=('tukey', 0.5)):
+def snr(
+    strain: ArrayLike,
+    *,
+    psd: NDArray,
+    at: float,
+    window: _WindowSpec | ArrayLike = ('tukey', 0.5),
+) -> float:
     """Compute the optimal signal-to-noise ratio of a windowed strain.
 
     Parameters
