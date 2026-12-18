@@ -26,8 +26,8 @@ populations
     A NumPy archive with the training, validation, and test signal arrays
     and their shared labels in row order.
 model
-    The fitted dictionary and its training state. The seeded training test
-    compares the newly fitted atoms with this model.
+    The trained dictionary and its training state. The seeded training test
+    compares the newly trained atoms with this model.
 predictions
     Two columns containing the predicted class label and loss for each signal
     in the held-out test population, in input order.
@@ -35,9 +35,9 @@ predictions
 Workflow
 --------
 Read the configuration and draw the training, validation, and test populations
-in that order from one seeded random generator. Fit the dictionary on the first
+in that order from one seeded random generator. Train the dictionary on the first
 population, report accuracy on the second and third, and save the three
-populations, the fitted model, and the predictions and losses for the third
+populations, the trained model, and the predictions and losses for the third
 population.
 """
 
@@ -77,14 +77,14 @@ def generate_populations(
 
 
 def generate_reference_model(output_dir=CONFIG_PATH.parent):
-    """Save the populations, fitted model, and held-out predictions and losses."""
+    """Save the populations, trained model, and held-out predictions and losses."""
     with CONFIG_PATH.open(encoding="utf-8") as config:
         cfg = json.load(config)
 
     training, validation, test, labels = generate_populations(**cfg["population"])
 
     model = DictionaryLRSDL(**cfg["initialisation"])
-    model.fit(training, y_true=labels, **cfg["training"])
+    model.train(training, y_true=labels, **cfg["training"])
     print(model)
 
     validation_predictions, _ = model.predict(validation, **cfg["prediction"])

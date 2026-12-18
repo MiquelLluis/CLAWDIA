@@ -48,12 +48,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
     k, k0 : int
         Number of atoms per class and number of shared atoms, respectively.
     t_train : float or None
-        Time spent in Dictol training, in seconds. None before fitting.
+        Time spent training with Dictol, in seconds. None before training.
     training_loss : float or None
-        Value of the LRSDL objective at the end of the last fit.
-        None before fitting or if the archive did not record it.
+        Value of the LRSDL objective at the end of the last training run.
+        None before training or if the archive did not record it.
     num_classes : int
-        Number of classes inferred during fitting.
+        Number of classes inferred during training.
     D : ndarray of shape (atom_length, n_classes * k) or None
         Class-specific atoms, stored as columns grouped by class.
     D0 : ndarray of shape (atom_length, k0) or None
@@ -84,7 +84,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
     -----
     The learned arrays use Dictol's column-atom convention. Training
     temporarily seeds NumPy's global random generator and restores its
-    previous state afterwards. Pass `random_seed` to `fit` for reproducible
+    previous state afterwards. Pass `random_seed` to `train` for reproducible
     initialisation.
 
     References
@@ -158,8 +158,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         return f"DictionaryLRSDL({params_str})\n  {state_str}"
 
-    # CLAWDIA accepts signals as rows and extracts windows for Dictol.
-    def fit(  # pyright: ignore[reportIncompatibleMethodOverride]
+    def train(
         self,
         X: ArrayLike,
         *,
@@ -173,11 +172,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         verbose: bool = False,
         show_after: int = 5,
     ) -> None:
-        """Fit the dictionary to labelled signal windows in place.
+        """Train the dictionary on labelled signal windows in place.
 
         Split each signal into windows of atom length, then discard windows
-        whose L2 norm is at or below the per-signal cutoff. Fit the
-        dictionary to the remaining windows and store the final LRSDL
+        whose L2 norm is at or below the per-signal cutoff. Train the
+        dictionary on the remaining windows and store the final LRSDL
         objective in `training_loss`.
 
         Parameters
@@ -215,7 +214,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         Raises
         ------
         ValueError
-            If too few windows remain after patching and thresholding to fit
+            If too few windows remain after patching and thresholding to train
             the configured atoms.
 
         See Also
@@ -230,7 +229,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         Retaining the matrices adds ``l_atoms + n_classes * k + k0``
         floating-point values per training window to the trained model
-        and its saved archive. Both modes use these matrices during fitting.
+        and its saved archive. Both modes use these matrices during training.
         """
         X = np.asarray(X)
         if X.ndim != 2:
@@ -344,12 +343,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         Recompute the objective from the current dictionary and coefficients
         when the training matrices are available. Otherwise, return the final
-        value recorded by `fit`.
+        value recorded by `train`.
 
         Returns
         -------
         float
-            Training objective over all windows used for fitting.
+            Objective over all windows used for training.
 
         Raises
         ------
@@ -504,7 +503,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         See Also
         --------
-        fit : Learn the class-specific and shared atoms.
+        train : Learn the class-specific and shared atoms.
         """
         X = np.asarray(X)
         if X.ndim != 2:
@@ -545,7 +544,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         """Save the dictionary state to a NumPy archive.
 
         The archive includes the final `training_loss` and any training
-        matrices retained by `fit`. Discarded matrices are omitted.
+        matrices retained by `train`. Discarded matrices are omitted.
 
         As a safety measure, pickle is disabled in `numpy.savez`.
 

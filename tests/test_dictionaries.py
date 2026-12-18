@@ -267,7 +267,7 @@ class TestRoundTrip:
 
 
     def test_preserves_untrained_lrsdl_state(self, tmp_path, lrsdl_model):
-        """Preserve LRSDL parameters before fitting, with and without shared atoms."""
+        """Preserve LRSDL parameters before training, with and without shared atoms."""
         destination = tmp_path / "lrsdl.npz"
         restored = _round_trip(lrsdl_model, destination)
 
@@ -282,8 +282,8 @@ class TestRoundTrip:
 
     @pytest.mark.integration
     @pytest.mark.parametrize("retain", [False, True])
-    def test_preserves_fitted_lrsdl_state_and_predictions(self, tmp_path, lrsdl_model, retain):
-        """Preserve fitted LRSDL state and predictions for both dictionary forms."""
+    def test_preserves_trained_lrsdl_state_and_predictions(self, tmp_path, lrsdl_model, retain):
+        """Preserve trained LRSDL state and predictions for both dictionary forms."""
         signals = np.array(
             [
                 [1.0, 0.0, 0.5, 0.0, 0.25, 0.0],
@@ -293,7 +293,7 @@ class TestRoundTrip:
             ]
         )  # fmt: skip
         labels = np.array([1, 1, 2, 2])
-        lrsdl_model.fit(
+        lrsdl_model.train(
             signals,
             y_true=labels,
             l_atoms=2,
@@ -318,7 +318,7 @@ class TestRoundTrip:
         assert isinstance(restored.D_range, list)
         assert isinstance(restored.Y_range, list)
         np.testing.assert_array_equal(restored_predictions, predictions)
-        # The same solver receives identical inputs and fitted state after
+        # The same solver receives identical inputs and trained state after
         # loading.
         np.testing.assert_array_equal(restored_losses, losses)
 

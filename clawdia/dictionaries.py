@@ -140,7 +140,7 @@ def save(
     save it in ``_clawdia_version``.
 
     For LRSDL dictionaries, it also includes the final training loss and any
-    training matrices retained during fitting.
+    matrices retained during training.
 
     As a safety measure, pickle is disabled in `numpy.savez`.
 

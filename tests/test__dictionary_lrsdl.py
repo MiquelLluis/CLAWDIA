@@ -65,7 +65,7 @@ def small_training_data():
     return signals, labels
 
 
-class TestFit:
+class TestTrain:
     @pytest.mark.parametrize("k0", [0, 1])
     def test_retention_preserves_loss_and_predictions(self, small_training_data, k0):
         signals, labels = small_training_data
@@ -75,7 +75,7 @@ class TestFit:
         with pytest.raises(RuntimeError, match="training loss"):
             model.loss()
 
-        model.fit(signals, **options, retain_training_data=True)
+        model.train(signals, **options, retain_training_data=True)
         assert model.Y.shape == (2, 12)
         assert model.X.shape == (2, 12)
         if k0:
@@ -87,11 +87,11 @@ class TestFit:
         assert model.training_loss == model.loss() == expected_loss
         expected = model.predict(signals, with_losses=True)
 
-        # A new fit uses its own retention policy and replaces the previous loss.
+        # Retraining uses the new retention policy and replaces the previous loss.
         model.lambd *= 2
         assert model.loss() == LRSDL.loss(model) != model.training_loss
         model.lambd /= 2
-        model.fit(signals, **options, verbose=True)
+        model.train(signals, **options, verbose=True)
         assert model.X is model.X0 is model.Y is None
         assert model.loss() == model.training_loss == expected_loss
         actual = model.predict(signals, with_losses=True)
@@ -113,20 +113,20 @@ class TestFit:
         signals, _ = small_training_data
         model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         with pytest.raises(error, match=message):
-            model.fit(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
+            model.train(signals, y_true=labels, l_atoms=2, iterations=1, step=2)
 
 
     def test_validates_signal_shape_and_atom_length(self):
         model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         with pytest.raises(ValueError, match="2d-array"):
-            model.fit(
+            model.train(
                 np.ones(4),
                 y_true=np.array([1]),
                 l_atoms=2,
                 iterations=1,
             )
         with pytest.raises(ValueError, match="at least 'l_atoms'"):
-            model.fit(
+            model.train(
                 np.ones((2, 2)),
                 y_true=np.array([1, 1]),
                 l_atoms=3,
@@ -138,7 +138,7 @@ class TestFit:
         signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
         labels = np.array([2, 1])
         model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
-        model.fit(
+        model.train(
             signals,
             y_true=labels,
             l_atoms=2,
@@ -163,7 +163,7 @@ class TestFit:
         )  # fmt: skip
         labels = np.array([1, 2])
         model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
-        model.fit(
+        model.train(
             signals,
             y_true=labels,
             l_atoms=2,
@@ -197,7 +197,7 @@ class TestFit:
         # Class 1 keeps all four windows.
         # Class 2 still needs two of its own windows after filtering.
         with pytest.raises(ValueError, match=rf"class 2 has {retained_count} < k=2"):
-            model.fit(
+            model.train(
                 signals,
                 y_true=np.array([1, 2]),
                 l_atoms=2,
@@ -213,19 +213,19 @@ class TestFit:
     ):
         signals, labels = small_training_data
 
-        def fail_fit(*args, **kwargs):
+        def fail_training(*args, **kwargs):
             np.random.random()
             raise RuntimeError("Dictol training failed")
 
         if backend_fails:
-            monkeypatch.setattr(LRSDL, "fit", fail_fit)
+            monkeypatch.setattr(LRSDL, "fit", fail_training)
 
-        # Dictol uses NumPy's global RNG, so fitting must restore the caller's state
+        # Dictol uses NumPy's global RNG, so training must restore the caller's state
         # even if the backend draws random numbers and then raises.
         incoming_state = np.random.get_state()
         try:
             model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
-            fit_options = {
+            training_options = {
                 "y_true": labels,
                 "l_atoms": 2,
                 "iterations": 1,
@@ -234,9 +234,9 @@ class TestFit:
             }
             if backend_fails:
                 with pytest.raises(RuntimeError, match="Dictol training failed"):
-                    model.fit(signals, **fit_options)
+                    model.train(signals, **training_options)
             else:
-                model.fit(signals, **fit_options)
+                model.train(signals, **training_options)
             np.testing.assert_equal(np.random.get_state(), incoming_state)
         finally:
             np.random.set_state(incoming_state)
@@ -252,7 +252,7 @@ class TestFit:
         model = DictionaryLRSDL(**initialisation)
 
         # If the signal's length does not fit in an integuer number of windows
-        # the `fit` method should raise a warning. Since this behaviour depends
+        # the `train` method should raise a warning. Since this behaviour depends
         # on the particular configuration in the corresponding JSON file, here
         # it's taken into account both possibilities.
         atom_length = training["l_atoms"]
@@ -264,7 +264,7 @@ class TestFit:
             else nullcontext()
         )
         with warning:
-            model.fit(signals, y_true=labels, **training)
+            model.train(signals, y_true=labels, **training)
 
         expected_boundaries = np.arange(np.unique(labels).size + 1) * initialisation["k"]
         np.testing.assert_array_equal(model.D_range, expected_boundaries)
