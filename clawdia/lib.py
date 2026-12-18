@@ -1,10 +1,11 @@
 """General-purpose utilities for CLAWDIA."""
 
 import warnings
+from collections.abc import Callable
 from typing import Any, Literal, TypeAlias, overload
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 PCG64Seed: TypeAlias = (
     int | list[int] | tuple[int, ...] | NDArray[np.integer[Any]]
@@ -21,7 +22,7 @@ class BoundaryError(ValueError):
     """Indicate an interval that fails to bracket a zero boundary."""
 
 
-def abs_normalise(array, axis=-1):
+def abs_normalise(array: NDArray, *, axis: int | tuple[int, ...] | None = -1) -> None:
     """Normalise an array in place by its maximum absolute value.
 
     Parameters
@@ -42,7 +43,7 @@ def abs_normalise(array, axis=-1):
         np.nan_to_num(array, copy=False)
 
 
-def confusion_percent_int(C: np.ndarray) -> np.ndarray:
+def confusion_percent_int(C: ArrayLike) -> NDArray[np.int_]:
     """Convert counts to integer row-wise percentages.
 
     Parameters
@@ -93,7 +94,7 @@ def confusion_percent_int(C: np.ndarray) -> np.ndarray:
     return out
 
 
-def l2_normalise(array, axis=-1):
+def l2_normalise(array: NDArray, *, axis: int | tuple[int, ...] | None = -1) -> None:
     """Normalise an array in place by its L2 norm.
 
     Parameters
@@ -110,19 +111,31 @@ def l2_normalise(array, axis=-1):
     --------
     abs_normalise : Normalise using the maximum absolute value.
     """
-    _l2_normalise_with_norms(array, axis)
+    _l2_normalise_with_norms(array, axis=axis)
 
 
-def _l2_normalise_with_norms(array, axis):
+def _l2_normalise_with_norms(
+    array: NDArray, *, axis: int | tuple[int, ...] | None
+) -> NDArray[np.floating]:
     """Normalise in place and return the original L2 norms with axes retained."""
     with np.errstate(divide='ignore', invalid='ignore'):
-        norms = np.linalg.norm(array, axis=axis, keepdims=True)
+        norms = np.asarray(np.linalg.norm(array, axis=axis, keepdims=True))
         array /= norms
         np.nan_to_num(array, copy=False)
     return norms
 
 
-def semibool_bisect(f, a, b, args=(), xtol=_XTOL, rtol=_RTOL, maxiter=100, verbose=False):
+def semibool_bisect(
+    f: Callable[..., float],
+    a: float,
+    b: float,
+    *,
+    args: tuple[Any, ...] = (),
+    xtol: float = _XTOL,
+    rtol: float = _RTOL,
+    maxiter: int = 100,
+    verbose: bool = False,
+) -> dict[str, float | int | bool]:
     """Locate the edge of a function's zero plateau by bisection.
 
     The function `f` is zero across one side of the boundary and nonzero in the
@@ -190,7 +203,7 @@ def semibool_bisect(f, a, b, args=(), xtol=_XTOL, rtol=_RTOL, maxiter=100, verbo
 
     fa = f(a, *args)
     fb = f(b, *args)
-    solver_stats = {'funcalls': 2}
+    solver_stats: dict[str, float | int | bool] = {'funcalls': 2}
     if (fa == 0) == (fb == 0):
         raise BoundaryError("There isn't a boundary point in the 0 zone")
     if fa == 0:
@@ -224,7 +237,9 @@ def semibool_bisect(f, a, b, args=(), xtol=_XTOL, rtol=_RTOL, maxiter=100, verbo
     return solver_stats
 
 
-def _patch_grid(signal_length, patch_size, step, allow_padding):
+def _patch_grid(
+    signal_length: int, *, patch_size: int, step: int, allow_padding: bool
+) -> tuple[int, int]:
     """Return the number of regularly spaced patches and the right padding.
 
     Returns
@@ -272,11 +287,19 @@ def extract_patches(
 
 
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
-    step=1, limits=None, patch_min=1, l2_normed=False,
-    return_norm_coefs: bool = False, allow_allzeros=True,
-    allow_padding=False
-) -> tuple[NDArray, NDArray] | NDArray:
+    signals: ArrayLike,
+    *,
+    patch_size: int,
+    n_patches: int | None = None,
+    random_state: PCG64Seed = None,
+    step: int = 1,
+    limits: ArrayLike | None = None,
+    patch_min: int = 1,
+    l2_normed: bool = False,
+    return_norm_coefs: bool = False,
+    allow_allzeros: bool = True,
+    allow_padding: bool = False,
+) -> NDArray | tuple[NDArray, NDArray[np.floating]]:
     """Extract fixed-length patches from one or more signals.
 
     Parameters
@@ -358,7 +381,9 @@ def extract_patches(
     signals = np.asarray(signals)
     if signals.ndim not in (1, 2):
         raise ValueError("'signals' must be a 1d- or 2d-array")
-    max_pps, padding = _patch_grid(signals.shape[-1], patch_size, step, allow_padding)
+    max_pps, padding = _patch_grid(
+        signals.shape[-1], patch_size=patch_size, step=step, allow_padding=allow_padding
+    )
     if n_patches is not None and (
         isinstance(n_patches, (bool, np.bool_))
         or not isinstance(n_patches, (int, np.integer))
