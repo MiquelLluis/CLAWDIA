@@ -47,4 +47,4 @@ References
 from . import dictionaries, estimators, lib, pipeline
 
 __all__ = ["dictionaries", "estimators", "lib", "pipeline"]
-__version__ = "0.6.0.dev0"
+__version__ = "0.6.0.dev1"
