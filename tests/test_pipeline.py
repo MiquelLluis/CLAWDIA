@@ -31,7 +31,8 @@ def test_pipeline_classifies_denoised_rows(classifier):
     strains = np.array([[0.8, 0.48, 0.36, 0.0], [0.0, 0.0, 1.0, 0.0]])
 
     np.testing.assert_array_equal(pipeline(strains), [1, 2])
-    result = pipeline(strains, with_losses=True, with_preprocessed=True)
+    np.testing.assert_array_equal(pipeline(strains, full_output=False), [1, 2])
+    result = pipeline(strains, full_output=True)
     assert isinstance(result, tuple)
     predictions, losses, preprocessed = result
     np.testing.assert_array_equal(predictions, [1, 2])
