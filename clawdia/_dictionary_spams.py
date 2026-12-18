@@ -240,6 +240,8 @@ class DictionarySpams:
 
         # Get the initial atoms from a set of signals.
         else:
+            if TYPE_CHECKING:
+                assert signal_pool is not None and self.a_length is not None
             self.dict_init = lib.extract_patches(
                 signal_pool,
                 patch_size=self.a_length,
@@ -375,6 +377,8 @@ class DictionarySpams:
         # TODO: Add kwarg option to disable the patch normalisation.
         # This might be usefull for tasks such detection or when a heavy
         # discrimination is needed.
+        if TYPE_CHECKING:
+            assert self.a_length is not None
         patches, norms = lib.extract_patches(
             signal,
             patch_size=self.a_length,
@@ -496,6 +500,8 @@ class DictionarySpams:
     ) -> NDArray:
         ns = strains.shape[0]
 
+        if TYPE_CHECKING:
+            assert self.a_length is not None
         patches, norms = lib.extract_patches(
             strains, patch_size=self.a_length, step=step, l2_normed=normed_windows,
             return_norm_coefs=True, allow_padding=True
