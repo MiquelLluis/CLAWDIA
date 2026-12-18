@@ -35,15 +35,15 @@ if not '__version__' in dir(spams) or spams.__version__ <= '2.6.5.4': # pyright:
 
 
 def _train_dl_checked(
-    *args: Any,
+    X: NDArray,
     **kwargs: Any
 ) -> tuple[NDArray, dict[str, Any]]:
     """Train with SPAMS and validate the returned dictionary and model.
 
     Parameters
     ----------
-    *args
-        Positional arguments forwarded to ``spams.trainDL``.
+    X : ndarray of shape (a_length, n_patches)
+        Training patches with one patch per column.
     **kwargs
         Keyword arguments forwarded to ``spams.trainDL``. Set
         ``return_model=True`` to request both outputs.
@@ -60,7 +60,7 @@ def _train_dl_checked(
     TypeError
         If SPAMS does not return an array and a model dictionary.
     """
-    result = spams.trainDL(*args, **kwargs)
+    result = spams.trainDL(X, **kwargs)
 
     if not isinstance(result, tuple) or len(result) != 2:
         raise TypeError("spams.trainDL returned an unexpected result")
