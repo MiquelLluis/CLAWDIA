@@ -304,6 +304,7 @@ def _prepare_inner_product(
         return 4 * af * np.sum(product).real
 
     hy = spectrum(y_array) if i_max > i_min else None
+    yy = None
     if normalise and hy is not None:
         with np.errstate(divide='ignore', invalid='ignore'):
             yy = inner(hy, hy)
@@ -318,7 +319,7 @@ def _prepare_inner_product(
             return 0.0
 
         hx = hy if x is y else spectrum(x_array)
-        if not normalise:
+        if yy is None:
             return inner(hx, hy)
         if hx is hy:
             return float(np.isfinite(yy) and yy > 0)
