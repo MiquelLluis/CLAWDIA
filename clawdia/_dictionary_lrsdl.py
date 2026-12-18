@@ -158,7 +158,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         
         return f"DictionaryLRSDL({params_str})\n  {state_str}"
 
-    def fit(
+    # CLAWDIA accepts signals as rows and extracts windows for Dictol.
+    def fit(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         X: ArrayLike,
         *,
@@ -451,7 +452,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         with_losses: bool,
     ) -> NDArray[np.intp] | tuple[NDArray[np.intp], NDArray[np.float64]]: ...
 
-    def predict(
+    # CLAWDIA returns per-signal minimum losses in place of Dictol's loss matrix.
+    def predict(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         X: ArrayLike,
         *,
