@@ -200,10 +200,7 @@ class DictionarySpams:
         patch_min: int = 1,
         l2_normed: bool = True,
         allow_allzeros: bool = False,
-        random_state: (
-            int | list[int] | tuple[int, ...] | NDArray[np.integer[Any]]
-            | np.random.SeedSequence | None
-        ) = None,
+        random_state: lib.PCG64Seed = None,
         ignore_completeness: bool = False,
         lambda1: float | None = None,
         batch_size: int = 64,

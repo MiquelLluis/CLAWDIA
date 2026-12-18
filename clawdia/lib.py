@@ -1,10 +1,15 @@
 """General-purpose utilities for CLAWDIA."""
 
 import warnings
-from typing import Literal, overload
+from typing import Any, Literal, TypeAlias, overload
 
 import numpy as np
 from numpy.typing import NDArray
+
+PCG64Seed: TypeAlias = (
+    int | list[int] | tuple[int, ...] | NDArray[np.integer[Any]]
+    | np.random.SeedSequence | None
+)
 
 # Default values same as Scipy's `optimize._zeros_py.py` module.
 # Ref: https://github.com/scipy/scipy/blob/v1.15.0/scipy/optimize/_zeros_py.py
@@ -250,7 +255,7 @@ def _patch_grid(signal_length, patch_size, step, allow_padding):
 
 @overload
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state=None,
+    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
     step=1, limits=None, patch_min=1, l2_normed=False,
     return_norm_coefs: Literal[True], allow_allzeros=True,
     allow_padding=False
@@ -259,7 +264,7 @@ def extract_patches(
 
 @overload
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state=None,
+    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
     step=1, limits=None, patch_min=1, l2_normed=False,
     return_norm_coefs: Literal[False] = False, allow_allzeros=True,
     allow_padding=False
@@ -267,7 +272,7 @@ def extract_patches(
 
 
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state=None,
+    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
     step=1, limits=None, patch_min=1, l2_normed=False,
     return_norm_coefs: bool = False, allow_allzeros=True,
     allow_padding=False
