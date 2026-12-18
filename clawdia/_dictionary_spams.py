@@ -693,6 +693,48 @@ class DictionarySpams:
 
         return out
 
+    @overload
+    def reconstruct_margin_constrained(
+        self,
+        signal: NDArray,
+        *,
+        margin: int | tuple[int, int] | list[int] | NDArray,
+        lambda_lims: tuple[float, float] | list[float],
+        step: int = ...,
+        normed: bool = ...,
+        full_output: Literal[False] = False,
+        kwargs_bisect: dict[str, Any] | None = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> NDArray: ...
+
+    @overload
+    def reconstruct_margin_constrained(
+        self,
+        signal: NDArray,
+        *,
+        margin: int | tuple[int, int] | list[int] | NDArray,
+        lambda_lims: tuple[float, float] | list[float],
+        step: int = ...,
+        normed: bool = ...,
+        full_output: Literal[True],
+        kwargs_bisect: dict[str, Any] | None = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> tuple[NDArray, csc_matrix | None, dict[str, Any]]: ...
+
+    @overload
+    def reconstruct_margin_constrained(
+        self,
+        signal: NDArray,
+        *,
+        margin: int | tuple[int, int] | list[int] | NDArray,
+        lambda_lims: tuple[float, float] | list[float],
+        step: int = ...,
+        normed: bool = ...,
+        full_output: bool,
+        kwargs_bisect: dict[str, Any] | None = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> NDArray | tuple[NDArray, csc_matrix | None, dict[str, Any]]: ...
+
     def reconstruct_margin_constrained(
         self,
         signal: NDArray,
