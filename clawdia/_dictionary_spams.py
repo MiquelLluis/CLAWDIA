@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import scipy.optimize
 import spams
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 from tqdm import tqdm
 
 from . import estimators, lib
@@ -189,15 +189,32 @@ class DictionarySpams:
     .. [1] SPAMS for Python documentation.
            https://thoth.inrialpes.fr/people/mairal/spams/doc-python/html/
     """
-    def __init__(self,
-             dict_init=None,
-             model=None,
-             signal_pool=None, a_length=None, d_size=None, wave_pos=None,
-             patch_min=1, l2_normed=True, allow_allzeros=False,
-             random_state=None, ignore_completeness=False,
-             lambda1=None, batch_size=64, n_iter=None, n_train=None,
-             trained=False, mode_traindl=0, modeD_traindl=0, mode_lasso=2,
-             identifier=''):
+    def __init__(
+        self,
+        dict_init: NDArray | None = None,
+        model: dict[str, Any] | None = None,
+        signal_pool: NDArray | None = None,
+        a_length: int | None = None,
+        d_size: int | None = None,
+        wave_pos: ArrayLike | None = None,
+        patch_min: int = 1,
+        l2_normed: bool = True,
+        allow_allzeros: bool = False,
+        random_state: (
+            int | list[int] | tuple[int, ...] | NDArray[np.integer[Any]]
+            | np.random.SeedSequence | None
+        ) = None,
+        ignore_completeness: bool = False,
+        lambda1: float | None = None,
+        batch_size: int = 64,
+        n_iter: int | None = None,
+        n_train: int | None = None,
+        trained: bool = False,
+        mode_traindl: int = 0,
+        modeD_traindl: int = 0,
+        mode_lasso: int = 2,
+        identifier: str = '',
+    ) -> None:
         self.model = model
         self.dict_init = dict_init
         self.a_length = a_length
@@ -205,7 +222,7 @@ class DictionarySpams:
         self.lambda1 = lambda1
         self.batch_size = batch_size
         self.n_iter = n_iter
-        self.t_train = -n_iter if n_iter is not None and n_iter < 0 else None
+        self.t_train: float | None = -n_iter if n_iter is not None and n_iter < 0 else None
         self.trained = trained
         self.n_train = n_train
         self.mode_traindl = mode_traindl
