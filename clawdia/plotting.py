@@ -120,6 +120,8 @@ def plot_confusion(
 
     if ax is None:
         fig, _ax = plt.subplots(**kwargs)
+    else:
+        fig, _ax = None, ax
 
     _ax.imshow(cmat_perc, cmap=cmap, vmin=vmin, vmax=vmax)
     
@@ -156,10 +158,7 @@ def plot_confusion(
     _ax.xaxis.tick_top()
     _ax.xaxis.set_label_position('top')
 
-    try:
-        return fig
-    except NameError:
-        return None
+    return fig
 
 
 def plot_dictionary(
