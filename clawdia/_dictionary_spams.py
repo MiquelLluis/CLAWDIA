@@ -10,6 +10,7 @@ import numpy as np
 import scipy.optimize
 import spams
 from numpy.typing import ArrayLike, NDArray
+from scipy.sparse import csc_matrix
 from tqdm import tqdm
 
 from . import estimators, lib
@@ -394,7 +395,52 @@ class DictionarySpams:
 
         return signal_rec, code
 
-    def reconstruct(self, signal, sc_lambda, step=1, normed=True, with_code=False, **kwargs):
+    @overload
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = ...,
+        normed: bool = ...,
+        with_code: Literal[False] = False,
+        **kwargs: Any,
+    ) -> NDArray: ...
+
+    @overload
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = ...,
+        normed: bool = ...,
+        with_code: Literal[True],
+        **kwargs: Any,
+    ) -> tuple[NDArray, csc_matrix]: ...
+
+    @overload
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = ...,
+        normed: bool = ...,
+        with_code: bool,
+        **kwargs: Any,
+    ) -> NDArray | tuple[NDArray, csc_matrix]: ...
+
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = 1,
+        normed: bool = True,
+        with_code: bool = False,
+        **kwargs: Any,
+    ) -> NDArray | tuple[NDArray, csc_matrix]:
         """Reconstruct a signal as a sparse combination of dictionary atoms.
 
         Parameters
