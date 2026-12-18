@@ -270,20 +270,36 @@ def _patch_grid(
 
 @overload
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
-    step=1, limits=None, patch_min=1, l2_normed=False,
-    return_norm_coefs: Literal[True], allow_allzeros=True,
-    allow_padding=False
-) -> tuple[NDArray, NDArray]: ...
+    signals: ArrayLike,
+    *,
+    patch_size: int,
+    n_patches: int | None = ...,
+    random_state: PCG64Seed = ...,
+    step: int = ...,
+    limits: ArrayLike | None = ...,
+    patch_min: int = ...,
+    l2_normed: bool = ...,
+    return_norm_coefs: Literal[False] = False,
+    allow_allzeros: bool = ...,
+    allow_padding: bool = ...,
+) -> NDArray: ...
 
 
 @overload
 def extract_patches(
-    signals, *, patch_size, n_patches=None, random_state: PCG64Seed = None,
-    step=1, limits=None, patch_min=1, l2_normed=False,
-    return_norm_coefs: Literal[False] = False, allow_allzeros=True,
-    allow_padding=False
-) -> NDArray: ...
+    signals: ArrayLike,
+    *,
+    patch_size: int,
+    n_patches: int | None = ...,
+    random_state: PCG64Seed = ...,
+    step: int = ...,
+    limits: ArrayLike | None = ...,
+    patch_min: int = ...,
+    l2_normed: bool = ...,
+    return_norm_coefs: Literal[True],
+    allow_allzeros: bool = ...,
+    allow_padding: bool = ...,
+) -> tuple[NDArray, NDArray[np.floating]]: ...
 
 
 def extract_patches(
