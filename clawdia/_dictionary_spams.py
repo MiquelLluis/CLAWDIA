@@ -314,11 +314,10 @@ class DictionarySpams:
                              " atoms of the dictionary")
         
         if n_iter is None:
-            if self.n_iter is None:
-                raise TypeError("'n_iter' not specified")
-            else:
-                n_iter = self.n_iter
-            
+            n_iter = self.n_iter
+        if n_iter is None:
+            raise TypeError("'n_iter' not specified")
+
         if lambda1 is None:
             if self.lambda1 is None:
                 raise TypeError("'lambda1' not specified")
@@ -346,6 +345,9 @@ class DictionarySpams:
         tac = time.perf_counter()
 
         if warm_start:
+            if TYPE_CHECKING:
+                # A previous training run supplies both counters.
+                assert self.n_iter is not None and self.t_train is not None
             if n_iter < 0:
                 self.n_iter += model['iter']
                 self.t_train += -n_iter
@@ -365,7 +367,9 @@ class DictionarySpams:
                 self.n_iter = n_iter
                 self.t_train = tac - tic
 
-    def _reconstruct_single(self, signal, sc_lambda, step=1, **kwargs_lasso):
+    def _reconstruct_single(
+        self, signal: NDArray, sc_lambda: float, step: int = 1, **kwargs_lasso: Any
+    ) -> tuple[NDArray, csc_matrix]:
         # TODO: Add kwarg option to disable the patch normalisation.
         # This might be usefull for tasks such detection or when a heavy
         # discrimination is needed.
