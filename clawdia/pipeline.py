@@ -72,29 +72,24 @@ class Pipeline:
         ----------
         strains : ndarray of shape (n_signals, n_samples)
             Input strains, with one strain per row.
-        with_losses : bool, optional
-            If True, also return the classification loss for each strain.
-        with_preprocessed : bool, optional
-            If True, append the denoised and normalised strains to the result.
+        full_output : bool, optional
+            If True, also return classification losses and preprocessed
+            strains. By default, return only the predicted labels.
 
         Returns
         -------
         y_pred : ndarray of shape (n_signals,)
             Predicted labels.
         losses : ndarray of shape (n_signals,)
-            Minimum classification losses. Returned only when `with_losses`
+            Minimum classification losses. Returned only when `full_output`
             is True.
         preprocessed : ndarray of shape (n_signals, n_samples)
             Denoised and normalised strains. Returned only when
-            `with_preprocessed` is True.
+            `full_output` is True.
         """
-        chewed = self._preprocess(strains)
-        results = self._predict(chewed, with_losses=with_losses)
-        if with_preprocessed:
-            if not isinstance(results, tuple):
-                results = (results,)
-            results = results + (chewed,)
-        return results
+        preprocessed = self._preprocess(strains)
+        labels, losses = self._predict(preprocessed)
+        return (labels, losses, preprocessed) if full_output else labels
 
     def _preprocess(self, strains):
         # Denoise + norm
