@@ -106,42 +106,42 @@ def plot_confusion(cmat, ax=None, labels=None, mode='both', vmin=None, vmax=None
         cmat_str[i_true, i_pred] = format_str(cmat[i_true, i_pred], cmat_perc_rounded[i_true, i_pred])
 
     if ax is None:
-        fig, ax = plt.subplots(**kwargs)
+        fig, _ax = plt.subplots(**kwargs)
 
-    ax.imshow(cmat_perc, cmap=cmap, vmin=vmin, vmax=vmax)
+    _ax.imshow(cmat_perc, cmap=cmap, vmin=vmin, vmax=vmax)
     
     for i_true, i_pred in it.product(range(n_classes), repeat=2):
-        ax.annotate(
+        _ax.annotate(
             cmat_str[i_true, i_pred],
             xy=(i_pred, i_true),
             ha='center',
             va='center'
         )
     
-    ax.grid(False)
+    _ax.grid(False)
 
     # Change the frame (axes spines) color to gray
-    for spine in ax.spines.values():
+    for spine in _ax.spines.values():
         spine.set_edgecolor('gray')
 
     # Set X and Y labels
-    ax.set_xlabel("Predicted")
-    ax.set_ylabel("True")
+    _ax.set_xlabel("Predicted")
+    _ax.set_ylabel("True")
 
     # Set ticks
-    ax.set_xticks(range(n_classes))
-    ax.set_yticks(range(n_classes))
+    _ax.set_xticks(range(n_classes))
+    _ax.set_yticks(range(n_classes))
     
-    ax.set_xlim([-0.5, n_classes-0.5])
-    ax.set_ylim([n_classes-0.5, -0.5])  # Invert Y-axis
+    _ax.set_xlim(-0.5, n_classes - 0.5)
+    _ax.set_ylim(n_classes - 0.5, -0.5)  # Invert Y-axis
 
     if labels is not None:
-        ax.set_xticklabels(labels, rotation=45)
-        ax.set_yticklabels(labels, rotation=45)
+        _ax.set_xticklabels(labels, rotation=45)
+        _ax.set_yticklabels(labels, rotation=45)
 
     # Move X-axis ticks and label to the top
-    ax.xaxis.tick_top()
-    ax.xaxis.set_label_position('top')
+    _ax.xaxis.tick_top()
+    _ax.xaxis.set_label_position('top')
 
     try:
         return fig
