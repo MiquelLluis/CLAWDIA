@@ -2,6 +2,7 @@
 
 import time
 import warnings
+from collections.abc import Callable
 from copy import deepcopy
 from os import PathLike
 from typing import TYPE_CHECKING, Any, BinaryIO, Literal, Self, overload
@@ -960,7 +961,9 @@ class DictionarySpams:
         reference: NDArray,
         step: int = 1,
         limits: tuple[int, ...] | list[int] | NDArray[np.integer[Any]] | None = None,
-        loss_func='overlap',
+        loss_func: (
+            Literal['overlap', 'match', 'ssim'] | Callable[[NDArray, NDArray], float]
+        ) = 'overlap',
         normed: bool = True,
         kwargs_minimize: dict[str, Any] | None = None,
         kwargs_lasso: dict[str, Any] | None = None,
