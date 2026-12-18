@@ -613,7 +613,9 @@ def match(
             raise ValueError("PSD frequencies must increase, and PSD values "
                              "must be finite and non-negative")
         # Restrict frequency bounds to PSD's available range:
-        i_min, i_max = _psd_bin_bounds(ff, n, psd_freqs[0], psd_freqs[-1])
+        i_min, i_max = _psd_bin_bounds(
+            ff, n_samples=n, f_min=psd_freqs[0], f_max=psd_freqs[-1]
+        )
 
         if i_max <= i_min:
             return (0.0, (0, 0.0)) if return_lag else 0.0
