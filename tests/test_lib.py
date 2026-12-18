@@ -324,6 +324,14 @@ class TestExtractPatches:
         np.testing.assert_array_equal(norms, np.zeros(4), strict=True)
 
 
+    def test_unnormalised_patches_return_unit_coefficients(self):
+        patches, coefs = lib.extract_patches(
+            [3.0, 4.0, 0.0, 0.0], patch_size=2, step=2, return_norm_coefs=True
+        )
+        np.testing.assert_array_equal(patches, [[3.0, 4.0], [0.0, 0.0]])
+        np.testing.assert_array_equal(coefs, [1.0, 1.0])
+
+
     def test_random_excludes_all_zero_patches(self):
         """Skip ineligible rows and raise when no nonzero patch can be drawn."""
         with pytest.raises(ValueError, match="contains only zeros"):
