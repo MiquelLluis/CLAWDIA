@@ -1,11 +1,13 @@
 """Metrics for comparing signals and analysing strain."""
 
-from typing import Literal, overload
+from collections.abc import Callable
+from typing import Literal, TypeAlias, overload
 
 import numpy as np
 import scipy as sp
 from numpy.typing import ArrayLike, NDArray
 
+_WindowSpec: TypeAlias = str | tuple | float
 _DEFAULT_OVERLAP_WINDOW = ('tukey', 0.5)
 
 
@@ -250,14 +252,22 @@ def inner_product_weighted(
     return inner(x)
 
 
-def _prepare_inner_product(y, *, at, psd, window, normalise):
+def _prepare_inner_product(
+    y: ArrayLike,
+    *,
+    at: float,
+    psd: NDArray | None,
+    window: _WindowSpec | ArrayLike,
+    normalise: bool,
+) -> Callable[[ArrayLike], float]:
     """Return a function that computes inner products against a fixed signal.
 
     Reuse the window, frequency weights and spectrum of `y` across calls.
     For normalised products, also reuse its squared norm.
     """
-    ns = len(y)
-    if not np.isrealobj(y):
+    y_array = np.asarray(y)
+    ns = len(y_array)
+    if not np.isrealobj(y_array):
         raise ValueError("'y' cannot be complex")
 
     if isinstance(window, tuple) or np.isscalar(window):
@@ -277,36 +287,37 @@ def _prepare_inner_product(y, *, at, psd, window, normalise):
     if psd is not None:
         # Lowest and highest frequency cut-off taken from the given psd
         f_min, f_max = psd[0][[0, -1]]
-        i_min, i_max = _psd_bin_bounds(ff, ns, f_min, f_max)
+        i_min, i_max = _psd_bin_bounds(ff, n_samples=ns, f_min=f_min, f_max=f_max)
 
     band = slice(i_min, i_max)
     psd_band = None
     if psd is not None and i_max > i_min:
         psd_band = sp.interpolate.interp1d(*psd, bounds_error=True)(ff[band])
 
-    def spectrum(signal):
-        return at * np.fft.rfft(np.asarray(signal) * w_array)[band]
+    def spectrum(signal: NDArray) -> NDArray[np.complex128]:
+        return at * np.fft.rfft(signal * w_array)[band]
 
-    def inner(a, b):
+    def inner(a: NDArray[np.complex128], b: NDArray[np.complex128]) -> float:
         product = a * b.conj()
         if psd_band is not None:
             product /= psd_band
         return 4 * af * np.sum(product).real
 
-    hy = spectrum(y) if i_max > i_min else None
+    hy = spectrum(y_array) if i_max > i_min else None
     if normalise and hy is not None:
         with np.errstate(divide='ignore', invalid='ignore'):
             yy = inner(hy, hy)
 
-    def evaluate(x):
-        if len(x) != ns:
+    def evaluate(x: ArrayLike) -> float:
+        x_array = np.asarray(x)
+        if len(x_array) != ns:
             raise ValueError("both 'x' and 'y' must be of the same length")
-        if not np.isrealobj(x):
+        if not np.isrealobj(x_array):
             raise ValueError("'x' cannot be complex")
         if hy is None:
             return 0.0
 
-        hx = hy if x is y else spectrum(x)
+        hx = hy if x is y else spectrum(x_array)
         if not normalise:
             return inner(hx, hy)
         if hx is hy:
