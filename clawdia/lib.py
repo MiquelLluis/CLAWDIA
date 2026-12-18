@@ -556,10 +556,12 @@ def extract_patches(
 
     if l2_normed:
         coefs = _l2_normalise_with_norms(patches, axis=1).ravel()
+        if return_norm_coefs:
+            return patches, coefs
     elif return_norm_coefs:
-        coefs = np.ones(n_patches)
+        return patches, np.ones(n_patches)
 
-    return (patches, coefs) if return_norm_coefs else patches
+    return patches
 
 
 def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
