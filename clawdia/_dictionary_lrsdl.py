@@ -356,7 +356,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         RuntimeError
             If neither a stored loss nor usable training data are available.
         """
-        if self.Y is None or self.X is None or (self.k0 and self.X0 is None):
+        if (
+            self.D is None
+            or self.Y is None
+            or self.X is None
+            or (self.k0 and (self.D0 is None or self.X0 is None))
+        ):
             if self.training_loss is None:
                 raise RuntimeError("No training data or stored training loss available.")
             return self.training_loss
