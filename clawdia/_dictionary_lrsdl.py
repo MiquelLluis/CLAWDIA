@@ -221,7 +221,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         See Also
         --------
         loss : Evaluate the training objective or return its stored value.
-        predict : Classify new signals with the fitted dictionary.
+        predict : Classify new signals with the trained dictionary.
 
         Notes
         -----
@@ -229,7 +229,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         at least ``n_classes * k + k0`` across all classes.
 
         Retaining the matrices adds ``l_atoms + n_classes * k + k0``
-        floating-point values per training window to the fitted model
+        floating-point values per training window to the trained model
         and its saved archive. Both modes use these matrices during fitting.
         """
         X = np.asarray(X)
@@ -498,7 +498,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         Raises
         ------
         RuntimeError
-            If the dictionary has not been fitted.
+            If the dictionary has not been trained.
         ValueError
             If the samples used for classification have zero L2 norm.
 
@@ -509,8 +509,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         X = np.asarray(X)
         if X.ndim != 2:
             raise ValueError("'X' must be a 2d-array")
-        if getattr(self, 'D', None) is None:
-            raise RuntimeError("the dictionary must be fitted before prediction")
+        if self.D is None:
+            raise RuntimeError("the dictionary must be trained before prediction")
         if isinstance(offset, (bool, np.bool_)) or not isinstance(
             offset, (int, np.integer)
         ) or offset < 0:
