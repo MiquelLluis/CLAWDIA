@@ -9,9 +9,16 @@ passing it to a classifier.
    change in future releases.
 """
 
-from typing import Any
+from typing import Any, Literal, TypeAlias, overload
+
+import numpy as np
+from numpy.typing import NDArray
 
 from .dictionaries import DictionaryLRSDL, DictionarySpams
+
+_Labels: TypeAlias = NDArray[np.intp]
+_LabelsAndLosses: TypeAlias = tuple[_Labels, NDArray[np.float64]]
+_FullResult: TypeAlias = tuple[_Labels, NDArray[np.float64], NDArray]
 
 
 class Pipeline:
@@ -65,7 +72,19 @@ class Pipeline:
         self.dico_clas = dico_clas
         self.dico_clas_params = dico_clas_params
 
-    def __call__(self, strains, with_losses=False, with_preprocessed=False):
+    @overload
+    def __call__(
+        self, strains: NDArray, *, full_output: Literal[False] = False
+    ) -> _Labels: ...
+
+    @overload
+    def __call__(
+        self, strains: NDArray, *, full_output: Literal[True]
+    ) -> _FullResult: ...
+
+    def __call__(
+        self, strains: NDArray, *, full_output: bool = False
+    ) -> _Labels | _FullResult:
         """Denoise and classify a batch of strains.
 
         Parameters
@@ -91,11 +110,12 @@ class Pipeline:
         labels, losses = self._predict(preprocessed)
         return (labels, losses, preprocessed) if full_output else labels
 
-    def _preprocess(self, strains):
-        # Denoise + norm
-        pps = self.dico_den.reconstruct_minibatch(strains, normed=True, **self.dico_den_params)
-        return pps
+    def _preprocess(self, strains: NDArray) -> NDArray:
+        return self.dico_den.reconstruct_minibatch(
+            strains, normed=True, **self.dico_den_params
+        )
 
-    def _predict(self, strains, with_losses=False):
-        results = self.dico_clas.predict(strains, with_losses=with_losses, **self.dico_clas_params)
-        return results
+    def _predict(self, strains: NDArray) -> _LabelsAndLosses:
+        return self.dico_clas.predict(
+            strains, with_losses=True, **self.dico_clas_params
+        )
