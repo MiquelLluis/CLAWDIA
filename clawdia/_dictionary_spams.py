@@ -37,7 +37,7 @@ if not '__version__' in dir(spams) or spams.__version__ <= '2.6.5.4': # pyright:
 def _train_dl_checked(
     *args: Any,
     **kwargs: Any
-) -> tuple[NDArray, dict[Any, Any]]:
+) -> tuple[NDArray, dict[str, Any]]:
     """Train with SPAMS and validate the returned dictionary and model.
 
     Parameters
