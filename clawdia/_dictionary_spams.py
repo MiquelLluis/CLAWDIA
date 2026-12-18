@@ -652,6 +652,8 @@ class DictionarySpams:
             return np.empty_like(signals)
 
         if batchsize is None:
+            if TYPE_CHECKING:
+                assert self.a_length is not None
             patches_per_signal, _ = lib._patch_grid(
                 signals.shape[1], self.a_length, step, allow_padding=True
             )
