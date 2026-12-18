@@ -868,10 +868,68 @@ class DictionarySpams:
 
         return (rec, code, result) if full_output else rec
 
-    def reconstruct_iterative(self,
-            signals, sc_lambda=0.01, step=1, batchsize=None, max_iter=100,
-            threshold=0.001, normed=True, full_output=False, verbose=True,
-            kwargs_lasso=None):
+    @overload
+    def reconstruct_iterative(
+        self,
+        signals: NDArray,
+        *,
+        sc_lambda: float = ...,
+        step: int = ...,
+        batchsize: int | None = ...,
+        max_iter: int = ...,
+        threshold: float = ...,
+        normed: bool = ...,
+        full_output: Literal[False] = False,
+        verbose: bool = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> NDArray: ...
+
+    @overload
+    def reconstruct_iterative(
+        self,
+        signals: NDArray,
+        *,
+        sc_lambda: float = ...,
+        step: int = ...,
+        batchsize: int | None = ...,
+        max_iter: int = ...,
+        threshold: float = ...,
+        normed: bool = ...,
+        full_output: Literal[True],
+        verbose: bool = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> tuple[NDArray, NDArray, NDArray[np.int_]]: ...
+
+    @overload
+    def reconstruct_iterative(
+        self,
+        signals: NDArray,
+        *,
+        sc_lambda: float = ...,
+        step: int = ...,
+        batchsize: int | None = ...,
+        max_iter: int = ...,
+        threshold: float = ...,
+        normed: bool = ...,
+        full_output: bool,
+        verbose: bool = ...,
+        kwargs_lasso: dict[str, Any] | None = ...,
+    ) -> NDArray | tuple[NDArray, NDArray, NDArray[np.int_]]: ...
+
+    def reconstruct_iterative(
+        self,
+        signals: NDArray,
+        *,
+        sc_lambda: float = 0.01,
+        step: int = 1,
+        batchsize: int | None = None,
+        max_iter: int = 100,
+        threshold: float = 0.001,
+        normed: bool = True,
+        full_output: bool = False,
+        verbose: bool = True,
+        kwargs_lasso: dict[str, Any] | None = None,
+    ) -> NDArray | tuple[NDArray, NDArray, NDArray[np.int_]]:
         """Reconstruct a signal by repeatedly sparse-coding its residual.
 
         Build up the reconstruction by repeatedly reconstructing what
