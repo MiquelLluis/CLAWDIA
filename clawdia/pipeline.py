@@ -9,6 +9,10 @@ passing it to a classifier.
    change in future releases.
 """
 
+from typing import Any
+
+from .dictionaries import DictionaryLRSDL, DictionarySpams
+
 
 class Pipeline:
     """Denoise and classify gravitational-wave strains.
@@ -36,9 +40,19 @@ class Pipeline:
     Raises
     ------
     ValueError
-        If the denoising atoms are longer than the classification atoms.
+        If the classifier has no learned atoms or the denoising atoms are
+        longer than the classification atoms.
     """
-    def __init__(self, *, dico_den, dico_den_params, dico_clas, dico_clas_params):
+    def __init__(
+        self,
+        *,
+        dico_den: DictionarySpams,
+        dico_den_params: dict[str, Any],
+        dico_clas: DictionaryLRSDL,
+        dico_clas_params: dict[str, Any],
+    ) -> None:
+        if dico_clas.D is None:
+            raise ValueError("the classification dictionary must be fitted first")
         if dico_den.components.shape[1] > dico_clas.D.shape[0]:
             raise ValueError(
                 "the length of the atoms of the denoising dictionary must be shorter"
