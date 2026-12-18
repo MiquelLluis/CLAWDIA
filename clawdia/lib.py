@@ -562,7 +562,7 @@ def extract_patches(
     return (patches, coefs) if return_norm_coefs else patches
 
 
-def merge_patches(patches, step):
+def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     """Reassemble a signal by averaging overlapping patches.
 
     Parameters
