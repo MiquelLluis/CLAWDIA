@@ -276,6 +276,60 @@ def test_training_and_warm_start_match_reference(
 
 
 class TestReconstruct:
+    def test_lasso_path_follows_first_patch(self, identity_dictionary):
+        """Swapping two patches changes which regularisation path SPAMS returns."""
+        a = np.array([0.8, -0.48, 0.36, 0.0])
+        b = np.array([0.0, 0.6, 0.8, 0.0])
+        options = dict(step=4, return_reg_path=True, max_length_path=6, numThreads=1)
+        _, path_a = identity_dictionary.reconstruct(a, 0.1, **options)
+        _, path_b = identity_dictionary.reconstruct(b, 0.1, **options)
+        assert not np.array_equal(path_a, path_b)
+
+        for signal, expected in [
+            (np.concatenate((a, b)), path_a),
+            (np.concatenate((b, a)), path_b),
+        ]:
+            _, code, path = identity_dictionary.reconstruct(
+                signal, 0.1, with_code=True, **options
+            )
+            assert code.shape == (4, 2)
+            assert path.shape == (4, 6)
+            np.testing.assert_allclose(path, expected)
+
+    @pytest.mark.parametrize("with_code", [False, True])
+    @pytest.mark.parametrize("normed", [False, True])
+    def test_appends_raw_lasso_path(
+        self, identity_dictionary, monkeypatch, with_code, normed
+    ):
+        """Return the original first-patch path without rescaling it."""
+        signal = np.array([0.8, -0.48, 0.36, 0.0, 0.0, 0.6, 0.8, 0.0])
+        options = dict(step=4, normed=normed, numThreads=1)
+        expected, expected_code = identity_dictionary.reconstruct(
+            signal, 0.1, with_code=True, return_reg_path=False, **options
+        )
+        lasso = dictionary_spams_module.spams.lasso
+        paths = []
+
+        def record_path(*args, **kwargs):
+            code, path = lasso(*args, **kwargs)
+            paths.append((path, path.copy()))
+            return code, path
+
+        monkeypatch.setattr(dictionary_spams_module.spams, "lasso", record_path)
+        result = identity_dictionary.reconstruct(
+            signal, 0.1, with_code=with_code, return_reg_path=True, **options
+        )
+        if with_code:
+            reconstruction, code, path = result
+            np.testing.assert_allclose(code.toarray(), expected_code.toarray())
+        else:
+            reconstruction, path = result
+
+        np.testing.assert_allclose(reconstruction, expected)
+        assert len(paths) == 1
+        assert path is paths[0][0]
+        np.testing.assert_array_equal(path, paths[0][1])
+
     def test_identity_dictionary_soft_thresholds(self, identity_dictionary):
         """Check the LASSO reconstruction against the solution for D = I.
 
@@ -311,6 +365,16 @@ class TestReconstruct:
 
 
 class TestBatchAndMinibatchReconstruction:
+    @pytest.mark.parametrize("return_reg_path", [True, False])
+    def test_batch_warns_and_ignores_reg_path(self, identity_dictionary, return_reg_path):
+        signals = np.array([[0.8, -0.48, 0.36, 0.0], [0.0, 0.6, 0.8, 0.0]])
+        expected = identity_dictionary.reconstruct_batch(signals, 0.1)
+        with pytest.warns(UserWarning, match=r"ignores 'return_reg_path'.*reconstruct\("):
+            result = identity_dictionary.reconstruct_batch(
+                signals, 0.1, return_reg_path=return_reg_path
+            )
+        np.testing.assert_allclose(result, expected)
+
     @pytest.mark.parametrize(
         "n_signals, n_samples, step, dtype, batchsize, expected_batches",
         [
@@ -479,6 +543,17 @@ class TestBatchAndMinibatchReconstruction:
 
 
 class TestReconstructMarginConstrained:
+    def test_ignores_reg_path_during_search_and_reconstruction(self, identity_dictionary):
+        options = {"return_reg_path": True}
+        reconstruction, code, result = identity_dictionary.reconstruct_margin_constrained(
+            np.array([4.0, 3.0, 12.0, 0.0]), margin=2, lambda_lims=(0.1, 2.0),
+            full_output=True, kwargs_lasso=options,
+        )
+        assert result["converged"]
+        assert code is not None
+        np.testing.assert_allclose(reconstruction, [0, 0, 1, 0], atol=SPAMS_ATOL)
+        assert options == {"return_reg_path": True}
+
     @pytest.mark.parametrize(
         "signal, margin, expected",
         [
@@ -628,6 +703,18 @@ class TestReconstructIterative:
 
 
 class TestReconstructLossOptimised:
+    def test_ignores_reg_path_in_lasso_options(self, identity_dictionary):
+        options = {"return_reg_path": True}
+        signal = np.array([1.0, 0.0, 0.0, 0.0])
+        reconstruction, optimum, loss = identity_dictionary.reconstruct_loss_optimised(
+            signal, reference=signal, kwargs_lasso=options,
+            loss_func=lambda x, y: float(np.mean((x - y) ** 2)),
+        )
+        np.testing.assert_allclose(reconstruction, signal)
+        assert optimum > 0
+        assert loss == pytest.approx(0.0)
+        assert options == {"return_reg_path": True}
+
     def test_reuses_reference_spectrum(self, identity_dictionary, monkeypatch):
         """Transform the cropped reference once across nonzero candidates."""
         signal = np.array([3.0, 0.8, -0.48, 0.36, 0.0, 0.6, -2.0])
