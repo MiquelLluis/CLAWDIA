@@ -395,6 +395,26 @@ class TestOverlap:
 
 class TestMatch:
     @pytest.mark.parametrize(
+        "amplitude, psd",
+        [
+            pytest.param(1e-170, np.array([[0.0, 2.0], [1e-46, 1e-46]]), id="tiny-weighted"),
+            pytest.param(1e-170, None, id="tiny"),
+            pytest.param(1e170, None, id="large"),
+        ],
+    )
+    def test_extreme_amplitudes_preserve_match_and_lag(self, amplitude, psd):
+        """Squaring the raw Fourier coefficients would underflow or overflow."""
+        pulse = np.zeros(32)
+        pulse[0] = 1.0
+        pulse[2] = -1.0
+        signal = amplitude * pulse
+        match, lag = estimators.match(
+            signal, np.roll(signal, 3), at=0.25, psd=psd, window=None, return_lag=True
+        )
+        assert match == pytest.approx(1.0, rel=FFT_TOL, abs=0)
+        assert lag == (-3, -0.75)
+
+    @pytest.mark.parametrize(
         "phase",
         [
             pytest.param(np.pi / 2, id="quadrature"),

@@ -632,23 +632,28 @@ def match(
     band, psd_band = _prepare_psd_band(ff, n_samples=n, psd=psd)
     if band.stop <= band.start:
         return (0.0, (0, 0.0)) if return_lag else 0.0
-    W_band = 1.0 if psd_band is None else 1.0 / psd_band
     Xb = np.fft.rfft(x)[band]
     Yb = np.fft.rfft(y)[band]
+    if psd_band is not None:
+        # Split the inverse PSD weight equally between the two spectra.
+        sqrt_psd = np.sqrt(psd_band)
+        Xb /= sqrt_psd
+        Yb /= sqrt_psd
 
-    # Compute the denominator: √(〈x|x〉 * 〈y|y〉), up to common factors.
-    # The common 4*df factor cancels from correlation and both norms.
-    nx = np.sum(np.abs(Xb) ** 2 * W_band)  # ~ 〈x|x〉
-    ny = np.sum(np.abs(Yb) ** 2 * W_band)  # ~ 〈y|y〉
+    # SciPy's scaled vector norm avoids squaring extreme amplitudes directly.
+    nx = sp.linalg.norm(Xb, check_finite=False)  # ∝ √〈x|x〉
+    ny = sp.linalg.norm(Yb, check_finite=False)  # ∝ √〈y|y〉
     if nx == 0.0 or ny == 0.0:
         return (0.0, (0, 0.0)) if return_lag else 0.0
-    denominator = np.sqrt(nx) * np.sqrt(ny)
-    if not np.isfinite(denominator) or denominator == 0.0:
+    if not np.isfinite(nx) or not np.isfinite(ny):
         raise ValueError("non-finite PSD-weighted signal norm")
 
-    # Normalised positive-frequency cross-spectrum.
+    # Divide by D = √(〈x|x〉 × 〈y|y〉) one spectrum at a time to avoid
+    # overflow or underflow. The common factor 4Δf cancels in C_xy(τ) / D.
+    Xb /= nx
+    Yb /= ny
     cross_spectrum = np.zeros(n, dtype=np.complex128)
-    cross_spectrum[band] = (Xb * Yb.conj()) * W_band / denominator
+    cross_spectrum[band] = Xb * Yb.conj()
 
     # Undo the IFFT's 1/n factor to obtain cc[j], approximating C_xy(j * at) / D.
     cc = np.fft.ifft(cross_spectrum) * n
