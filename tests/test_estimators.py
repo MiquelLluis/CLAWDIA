@@ -222,6 +222,37 @@ class TestInnerProductWeighted:
         with pytest.raises(ValueError, match=error):
             estimators.inner_product_weighted(x, y, at=1.0, window="boxcar")
 
+    @pytest.mark.parametrize(
+        "psd, error",
+        [
+            pytest.param(np.ones(3), "shape", id="one-dimensional"),
+            pytest.param(np.ones((2, 1)), "shape", id="single-frequency"),
+            pytest.param(
+                np.array([[0.0, 1.0, 1.0, 2.0], [1.0, 2.0, 3.0, 4.0]]),
+                "increasing", id="duplicate-frequency",
+            ),
+            pytest.param(
+                np.array([[0.0, np.nan, 2.0], [1.0, 2.0, 3.0]]),
+                "frequencies", id="nonfinite-frequency",
+            ),
+        ],
+    )
+    def test_rejects_invalid_psd_grid(self, psd, error):
+        """Check the PSD grid before selecting bins or interpolating weights."""
+        signal = np.array([0.0, 1.0, 0.0, -1.0])
+        with pytest.raises(ValueError, match=error):
+            estimators.inner_product_weighted(signal, signal, at=1 / 4, psd=psd)
+
+    @pytest.mark.parametrize("power", [0.0, -1.0, np.nan, np.inf])
+    def test_rejects_one_invalid_psd_bin(self, power):
+        """A single invalid weight at 2 Hz invalidates the 1–3 Hz band."""
+        signal = np.tile([0.0, 1.0, 0.0, -1.0], 2)
+        psd = np.array([[0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 1.0, power, 1.0, 1.0]])
+        with pytest.raises(ValueError, match="PSD"):
+            estimators.inner_product_weighted(
+                signal, signal, at=1 / 8, psd=psd, window="boxcar"
+            )
+
     def test_excluded_components_do_not_affect_interior_tone(
         self, contaminated_signals, flat_noise_psd
     ):
