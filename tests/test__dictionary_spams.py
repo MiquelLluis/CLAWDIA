@@ -365,6 +365,13 @@ class TestReconstruct:
 
 
 class TestBatchAndMinibatchReconstruction:
+    @pytest.mark.parametrize("batchsize", [0, -1])
+    def test_rejects_nonpositive_batchsize(self, identity_dictionary, batchsize):
+        with pytest.raises(ValueError, match="batchsize"):
+            identity_dictionary.reconstruct_minibatch(
+                np.ones((2, 4)), sc_lambda=0.1, batchsize=batchsize
+            )
+
     @pytest.mark.parametrize("return_reg_path", [True, False])
     def test_batch_warns_and_ignores_reg_path(self, identity_dictionary, return_reg_path):
         signals = np.array([[0.8, -0.48, 0.36, 0.0], [0.0, 0.6, 0.8, 0.0]])
@@ -384,6 +391,7 @@ class TestBatchAndMinibatchReconstruction:
             pytest.param(5,  2, 2, np.float64, None,       [5], id="short-signal"),
             pytest.param(5, 32, 1, np.float64, None,   [1] * 5, id="over-budget"),
             pytest.param(5,  7, 2, np.float64,    4,    [4, 1], id="explicit-size"),
+            pytest.param(5,  7, 2, np.float64,   10,       [5], id="oversized-batch"),
             pytest.param(0,  7, 2, np.float64, None,        [], id="empty-input"),
         ],
     )  # fmt: skip
