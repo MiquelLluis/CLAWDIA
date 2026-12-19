@@ -619,56 +619,21 @@ def match(
     y = np.asarray(y, dtype=np.float64)
     if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
         raise ValueError("inputs must contain only finite values")
-    try:
-        at = float(at)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("'at' must be a positive finite number") from exc
-    if not np.isfinite(at) or at <= 0:
-        raise ValueError("'at' must be a positive finite number")
+    at = _validate_sampling_interval(at)
 
     # Apply the same window before computing both Fourier transforms.
     if window is not None:
         w = sp.signal.windows.get_window(window, n)
         x = x * w
         y = y * w
-    Xf = np.fft.rfft(x)
-    Yf = np.fft.rfft(y)
+
     ff = np.fft.rfftfreq(n, d=at)
-
-    # Only positive frequencies.
-    # For even n, the final rfft bin is the (real-valued) Nyquist bin.
-    # Exclude 0 Hz and Nyquist from the correlation and norms.
-    i_min, i_max = 1, (n + 1) // 2  # upper bound is exclusive
-
-    W_band = 1.0
-    if psd is not None:
-        psd = np.asarray(psd, dtype=np.float64)
-        if psd.ndim != 2 or psd.shape[0] != 2 or psd.shape[1] < 2:
-            raise ValueError("'psd' must have shape (2, M), with M >= 2")
-        psd_freqs, psd_values = psd
-        if (not np.all(np.isfinite(psd))
-                or psd_freqs[0] < 0
-                or np.any(np.diff(psd_freqs) <= 0)
-                or np.any(psd_values < 0)):
-            raise ValueError("PSD frequencies must increase, and PSD values "
-                             "must be finite and non-negative")
-        # Restrict frequency bounds to PSD's available range:
-        i_min, i_max = _psd_bin_bounds(
-            ff, n_samples=n, f_min=psd_freqs[0], f_max=psd_freqs[-1]
-        )
-
-        if i_max <= i_min:
-            return (0.0, (0, 0.0)) if return_lag else 0.0
-
-        psd_interp = np.interp(ff[i_min:i_max], psd_freqs, psd_values)
-        if np.any(~np.isfinite(psd_interp)) or np.any(psd_interp <= 0):
-            raise ValueError("PSD must be finite and strictly positive "
-                             "at the included FFT frequencies")
-        W_band = 1.0 / psd_interp
-
-    # X's and Y's spectral points to be included.
-    Xb = Xf[i_min:i_max]
-    Yb = Yf[i_min:i_max]
+    band, psd_band = _prepare_psd_band(ff, n_samples=n, psd=psd, validate_full_psd=True)
+    if band.stop <= band.start:
+        return (0.0, (0, 0.0)) if return_lag else 0.0
+    W_band = 1.0 if psd_band is None else 1.0 / psd_band
+    Xb = np.fft.rfft(x)[band]
+    Yb = np.fft.rfft(y)[band]
 
     # Compute the denominator: √(〈x|x〉 * 〈y|y〉), up to common factors.
     # The common 4*df factor cancels from correlation and both norms.
@@ -682,7 +647,7 @@ def match(
 
     # Normalised positive-frequency cross-spectrum.
     cross_spectrum = np.zeros(n, dtype=np.complex128)
-    cross_spectrum[i_min:i_max] = (Xb * Yb.conj()) * W_band / denominator
+    cross_spectrum[band] = (Xb * Yb.conj()) * W_band / denominator
 
     # Undo the IFFT's 1/n factor to obtain cc[j], approximating C_xy(j * at) / D.
     cc = np.fft.ifft(cross_spectrum) * n
