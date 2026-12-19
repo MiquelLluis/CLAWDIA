@@ -178,7 +178,6 @@ def _prepare_psd_band(
     *,
     n_samples: int,
     psd: ArrayLike | None,
-    validate_full_psd: bool = False,
 ) -> tuple[slice, NDArray | None]:
     """Select usable real FFT bins and interpolate the PSD onto them.
 
@@ -193,12 +192,9 @@ def _prepare_psd_band(
     psd : array_like of shape (2, n_frequencies) or None
         At least two finite, strictly increasing frequencies in Hz in the first
         row and one-sided power spectral density (PSD) values in the second
-        row. Pass None to use all eligible bins with unit weights.
-    validate_full_psd : bool, optional
-        If True, require all supplied frequencies and PSD values to be finite
-        and non-negative, including those outside the selected band. By
-        default, only the interpolated PSD values at the selected bins must be
-        finite and strictly positive.
+        row. Only the interpolated PSD values at the selected bins must be
+        finite and strictly positive. Pass None to use all eligible bins
+        with unit weights.
 
     Returns
     -------
@@ -223,11 +219,6 @@ def _prepare_psd_band(
         frequencies[1:] <= frequencies[:-1]
     ):
         raise ValueError("PSD frequencies must be finite and strictly increasing")
-
-    if validate_full_psd and (
-        frequencies[0] < 0 or not np.all(np.isfinite(power)) or np.any(power < 0)
-    ):
-        raise ValueError("PSD frequencies and values must be finite and non-negative")
 
     start = max(start, int(np.searchsorted(ff, frequencies[0], side="left")))
     # PyCBC truncates the upper cutoff to an exclusive bin index.
@@ -546,10 +537,10 @@ def match(
         Positive, finite sample interval in seconds. The default is 1. With
         unit frequency weights it sets the frequency and lag scales.
     psd : array_like of shape (2, n_frequencies), optional
-        At least two strictly increasing, non-negative frequencies in Hz in the
-        first row, and non-negative one-sided PSD values in the second row. The
-        PSD is interpolated onto the frequency band selected by
-        `inner_product_weighted`. By default, use unit frequency weights.
+        Frequencies in Hz and one-sided PSD values, as in
+        `inner_product_weighted`. Only the interpolated PSD values at the
+        included FFT bins must be finite and strictly positive. By default,
+        use unit frequency weights.
     window : str or tuple or float or None, optional
         Window specification passed to :func:`scipy.signal.windows.get_window`
         and applied to both signals before the FFT. The default is ``('tukey',
@@ -627,7 +618,7 @@ def match(
         y = y * w
 
     ff = np.fft.rfftfreq(n, d=at)
-    band, psd_band = _prepare_psd_band(ff, n_samples=n, psd=psd, validate_full_psd=True)
+    band, psd_band = _prepare_psd_band(ff, n_samples=n, psd=psd)
     if band.stop <= band.start:
         return (0.0, (0, 0.0)) if return_lag else 0.0
     W_band = 1.0 if psd_band is None else 1.0 / psd_band
@@ -743,8 +734,9 @@ def snr(
     strain : array_like of shape (n_samples,)
         Real-valued time-domain strain.
     psd : ndarray of shape (2, n_frequencies)
-        Frequencies in Hz and one-sided PSD values. The PSD is linearly
-        interpolated onto the included FFT bins.
+        Frequencies in Hz and one-sided PSD values, as in
+        `inner_product_weighted`. Only the interpolated PSD values at the
+        included FFT bins must be finite and strictly positive.
     at : float
         Sample interval in seconds.
     window : str, tuple, float or array_like, optional
