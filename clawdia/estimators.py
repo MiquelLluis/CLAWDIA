@@ -162,6 +162,16 @@ def residual_l2_norm(x: NDArray, y: NDArray) -> float:
     return float(np.linalg.norm(x - y))
 
 
+def _as_fft_signal(signal: ArrayLike) -> NDArray:
+    """Require a single signal with at least one bin beyond 0 Hz and below Nyquist."""
+    array = np.asarray(signal)
+    if array.ndim != 1:
+        raise ValueError("signals must be one-dimensional")
+    if array.size < 3:
+        raise ValueError("signals must have at least 3 samples")
+    return array
+
+
 def _validate_sampling_interval(at: float) -> float:
     """Return a positive, finite sample interval in seconds."""
     try:
@@ -248,7 +258,7 @@ def inner_product_weighted(
     Parameters
     ----------
     x, y : array_like of shape (n_samples,)
-        Real-valued signals of equal length.
+        Real-valued signals of equal length, each with at least 3 samples.
     at : float
         Sample interval in seconds.
     psd : ndarray of shape (2, n_frequencies), optional
@@ -309,8 +319,8 @@ def _prepare_inner_product(
     For normalised products, also reuse its squared norm.
     """
     at = _validate_sampling_interval(at)
-    y_array = np.asarray(y)
-    ns = len(y_array)
+    y_array = _as_fft_signal(y)
+    ns = y_array.size
     if not np.isrealobj(y_array):
         raise ValueError("'y' cannot be complex")
 
@@ -342,8 +352,8 @@ def _prepare_inner_product(
             yy = inner(hy, hy)
 
     def evaluate(x: ArrayLike) -> float:
-        x_array = np.asarray(x)
-        if len(x_array) != ns:
+        x_array = _as_fft_signal(x)
+        if x_array.size != ns:
             raise ValueError("both 'x' and 'y' must be of the same length")
         if not np.isrealobj(x_array):
             raise ValueError("'x' cannot be complex")
@@ -374,7 +384,7 @@ def overlap(
     Parameters
     ----------
     x, y : array_like of shape (n_samples,)
-        Real-valued signals of equal length.
+        Real-valued signals of equal length, each with at least 3 samples.
     at : float, optional
         Sample interval in seconds. The default is 1.
     psd : ndarray of shape (2, n_frequencies), optional
@@ -434,7 +444,7 @@ def doverlap(
     Parameters
     ----------
     x, y : array_like of shape (n_samples,)
-        Real-valued signals of equal length.
+        Real-valued signals of equal length, each with at least 3 samples.
     at : float
         Sample interval in seconds.
     psd : ndarray of shape (2, n_frequencies), optional
@@ -532,7 +542,7 @@ def match(
     Parameters
     ----------
     x, y : array_like of shape (n_samples,)
-        Real-valued signals of equal length.
+        Real-valued signals of equal length, each with at least 3 samples.
     at : float, optional
         Positive, finite sample interval in seconds. The default is 1. With
         unit frequency weights it sets the frequency and lag scales.
@@ -593,16 +603,11 @@ def match(
     The discrete maximisation uses integer-sample cyclic shifts, without
     sub-sample interpolation or zero-padding for linear correlation.
     """
-    x = np.asarray(x)
-    y = np.asarray(y)
-
-    if x.ndim != 1 or y.ndim != 1:
-        raise ValueError("'x' and 'y' must be one-dimensional")
+    x = _as_fft_signal(x)
+    y = _as_fft_signal(y)
     n = x.size
     if n != y.size:
         raise ValueError("both 'x' and 'y' must be of the same length")
-    if n < 3:
-        raise ValueError("signals must have at least 3 samples")
     if not np.isrealobj(x) or not np.isrealobj(y):
         raise ValueError("inputs must be real-valued")
     x = np.asarray(x, dtype=np.float64)
@@ -732,7 +737,7 @@ def snr(
     Parameters
     ----------
     strain : array_like of shape (n_samples,)
-        Real-valued time-domain strain.
+        Real-valued time-domain strain with at least 3 samples.
     psd : ndarray of shape (2, n_frequencies)
         Frequencies in Hz and one-sided PSD values, as in
         `inner_product_weighted`. Only the interpolated PSD values at the

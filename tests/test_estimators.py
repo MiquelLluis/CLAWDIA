@@ -210,6 +210,9 @@ class TestInnerProductWeighted:
     @pytest.mark.parametrize(
         "x, y, error",
         [
+            pytest.param(np.ones((4, 1)), np.ones(4), "one-dimensional", id="column-x"),
+            pytest.param(np.ones(4), np.ones((4, 1)), "one-dimensional", id="column-y"),
+            pytest.param(1.0, np.ones(4), "one-dimensional", id="scalar-x"),
             pytest.param(np.ones(4), np.ones(5), "same length", id="unequal-lengths"),
             pytest.param(
                 np.ones(4, dtype=complex), np.ones(4), "cannot be complex",
@@ -218,7 +221,7 @@ class TestInnerProductWeighted:
         ],
     )
     def test_rejects_invalid_signals(self, x, y, error):
-        """Check the ValueError for unequal signal lengths and complex inputs."""
+        """Reject invalid operands before a window can broadcast across extra axes."""
         with pytest.raises(ValueError, match=error):
             estimators.inner_product_weighted(x, y, at=1.0, window="boxcar")
 
@@ -589,6 +592,20 @@ class TestMatchAndImatch:
 
 
 class TestSnr:
+    @pytest.mark.parametrize(
+        "strain, error",
+        [
+            pytest.param(1.0, "one-dimensional", id="scalar"),
+            pytest.param(np.arange(4.0)[:, None], "one-dimensional", id="column"),
+            pytest.param([], "at least 3 samples", id="empty"),
+            pytest.param([1.0], "at least 3 samples", id="one-sample"),
+            pytest.param([1.0, -1.0], "at least 3 samples", id="two-samples"),
+        ],
+    )
+    def test_rejects_invalid_strain_shape(self, strain, error, flat_noise_psd):
+        with pytest.raises(ValueError, match=error):
+            estimators.snr(strain, at=1 / 4, psd=flat_noise_psd, window="boxcar")
+
     @pytest.mark.parametrize("dt", [-0.25, np.nan, np.inf])
     def test_rejects_invalid_sampling_interval(self, dt, flat_noise_psd):
         """A reversed time axis can otherwise yield a spurious zero SNR."""
@@ -697,6 +714,15 @@ def test_window_samples_match_specification(window):
         expected = estimator(*signals, at=1 / 32, psd=psd, window=window)
         actual = estimator(*signals, at=1 / 32, psd=psd, window=samples)
         assert actual == pytest.approx(expected, rel=FFT_TOL, abs=0)
+
+
+def test_three_samples_retain_one_positive_frequency_bin(flat_noise_psd):
+    """A three-sample impulse has one usable bin with df = 1 Hz and PSD = 2."""
+    signal = np.array([1.0, 0.0, 0.0])
+    snr = estimators.snr(signal, at=1 / 3, psd=flat_noise_psd, window="boxcar")
+    match = estimators.match(signal, signal, at=1 / 3, psd=flat_noise_psd, window="boxcar")
+    assert snr**2 == pytest.approx(2 / 9)
+    assert match == pytest.approx(1.0)
 
 
 def test_fft_reuse(flat_noise_psd):
