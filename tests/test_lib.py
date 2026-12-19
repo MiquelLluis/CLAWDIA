@@ -324,11 +324,28 @@ class TestExtractPatches:
         np.testing.assert_array_equal(norms, np.zeros(4), strict=True)
 
 
-    def test_unnormalised_patches_return_unit_coefficients(self):
-        patches, coefs = lib.extract_patches(
-            [3.0, 4.0, 0.0, 0.0], patch_size=2, step=2, return_norm_coefs=True
+    @pytest.mark.parametrize("allow_allzeros", [True, False])
+    def test_normalises_integer_patches(self, allow_allzeros):
+        signal = np.array([3, 4, -8, 6], dtype=np.int16)
+        patches, norms = lib.extract_patches(
+            signal,
+            patch_size=2,
+            step=2,
+            l2_normed=True,
+            return_norm_coefs=True,
+            allow_allzeros=allow_allzeros,
         )
-        np.testing.assert_array_equal(patches, [[3.0, 4.0], [0.0, 0.0]])
+        assert patches.dtype == np.float64
+        np.testing.assert_allclose(patches, [[0.6, 0.8], [-0.8, 0.6]])
+        np.testing.assert_array_equal(norms, [5.0, 10.0], strict=True)
+
+
+    def test_unnormalised_patches_return_unit_coefficients(self):
+        signal = np.array([3, 4, 0, 0], dtype=np.int16)
+        patches, coefs = lib.extract_patches(
+            signal, patch_size=2, step=2, return_norm_coefs=True
+        )
+        np.testing.assert_array_equal(patches, signal.reshape(2, 2), strict=True)
         np.testing.assert_array_equal(coefs, [1.0, 1.0])
 
 
@@ -399,11 +416,21 @@ def test_reconstruct_from_patches_is_exact_overlap_add(dtype):
     np.testing.assert_array_equal(reconstructed, [1, 2, 5, 8, 9])
 
 
+@pytest.mark.parametrize("dtype", [np.uint8, np.int64])
+def test_merge_integer_patches_promotes_before_adding(dtype):
+    # The overlapping sum exceeds uint8, and the mean has a fractional part.
+    patches = np.array([[1, 200], [201, 4]], dtype=dtype)
+    merged = lib.merge_patches(patches, step=1)
+    np.testing.assert_array_equal(merged, [1.0, 200.5, 4.0], strict=True)
+
+
 @pytest.mark.integration
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64])
 def test_extract_and_reconstruct_patches_round_trip(dtype):
     """Recover the original samples and dtype, including a three-way overlap."""
     signal = np.arange(9, dtype=dtype)
+    if np.iscomplexobj(signal):
+        signal += 1j * signal[::-1]
     patches = lib.extract_patches(signal, patch_size=5, step=2)
     reconstructed = lib.merge_patches(patches, step=2)
     np.testing.assert_allclose(reconstructed, signal, rtol=1e-12, atol=1e-12)

@@ -276,6 +276,13 @@ def _patch_grid(
     return span // step + 1, 0
 
 
+def _patch_arithmetic_dtype(dtype: np.dtype) -> np.dtype:
+    """Promote integer samples for normalisation and overlap averaging."""
+    if np.issubdtype(dtype, np.integer):
+        return np.dtype(float)
+    return dtype
+
+
 @overload
 def extract_patches(
     signals: ArrayLike,
@@ -371,7 +378,8 @@ def extract_patches(
     -------
     patches : ndarray of shape (n_extracted, patch_size)
         Extracted patches. Exhaustive extraction orders them by signal and
-        then start position.
+        then start position. Normalisation promotes integer samples to
+        ``float64``. Otherwise, the input dtype is preserved.
     norm_coefs : ndarray of shape (n_extracted,)
         Original L2 norms, or ones when `l2_normed` is False. Returned only
         when `return_norm_coefs` is True.
@@ -501,7 +509,8 @@ def extract_patches(
             f" the maximum number of patches that can be extracted ({max_patches})."
         )
 
-    patches = np.empty((n_patches, patch_size), dtype=signals.dtype)
+    dtype = _patch_arithmetic_dtype(signals.dtype) if l2_normed else signals.dtype
+    patches = np.empty((n_patches, patch_size), dtype=dtype)
 
     # Extract all possible patches.
     if n_patches == max_patches:
@@ -522,7 +531,7 @@ def extract_patches(
                     if patch.any():
                         collected.append(patch)
             if collected:
-                patches = np.vstack(collected).astype(signals.dtype, copy=False)
+                patches = np.asarray(collected, dtype=dtype)
             else:
                 raise ValueError(
                     "no non-zero patches could be extracted with the given "
@@ -579,8 +588,8 @@ def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     Parameters
     ----------
     patches : array_like of shape (n_patches, patch_size)
-        Nonempty sequence of patches in start order, with a floating or
-        complex dtype.
+        Nonempty sequence of patches in start order, with an integer,
+        floating-point or complex dtype.
     step : int
         Spacing in samples between consecutive patches. Must be between one
         and the patch length, inclusive.
@@ -589,6 +598,8 @@ def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     -------
     ndarray
         Merged signal of length ``(n_patches - 1) * step + patch_size``.
+        Integer samples are accumulated and averaged in ``float64``.
+        Floating-point and complex inputs retain their dtype.
 
     See Also
     --------
@@ -609,7 +620,7 @@ def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     n_patches, l_patches = patches.shape
     total_len = (n_patches - 1) * step + l_patches
 
-    reconstructed = np.zeros(total_len, dtype=patches.dtype)
+    reconstructed = np.zeros(total_len, dtype=_patch_arithmetic_dtype(patches.dtype))
     normaliser = np.zeros_like(reconstructed)
     for i in range(n_patches):
         reconstructed[i * step : i * step + l_patches] += patches[i]
