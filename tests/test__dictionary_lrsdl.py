@@ -134,9 +134,10 @@ class TestTrain:
             )
 
 
-    def test_extracts_exact_windows_and_labels(self):
+    @pytest.mark.parametrize("label_dtype", [int, np.uint64])
+    def test_extracts_exact_windows_and_labels(self, label_dtype):
         signals = np.array([[0.0, 1.0, 2.0, 3.0], [4.0, 3.0, 2.0, 1.0]])
-        labels = np.array([2, 1])
+        labels = np.array([2, 1], dtype=label_dtype)
         model = DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=0)
         model.train(
             signals,

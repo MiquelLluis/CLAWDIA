@@ -264,6 +264,8 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             raise ValueError(
                 "labels in 'y_true' must be consecutive integers starting from 1"
             )
+        # Validated labels fit in np.intp, the index dtype used by np.bincount.
+        y_true = y_true.astype(np.intp, copy=False)
 
         if step is None:
             step = l_atoms
