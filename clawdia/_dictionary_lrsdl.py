@@ -494,7 +494,9 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         ----------
         X : array_like of shape (n_signals, n_samples)
             Signals with at least the atom length plus `offset` samples.
-            The samples used for classification must have nonzero L2 norm.
+            Each selected window must have a finite, nonzero L2 norm.
+            Normalisation promotes integer samples to floating point and
+            leaves the input unchanged.
         threshold : float, optional
             Assign label -1 to signals whose minimum loss is at or above this
             threshold. The default of 0 disables rejection.
@@ -517,7 +519,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             If the dictionary has not been trained or its configured shared
             atoms are missing.
         ValueError
-            If the samples used for classification have zero L2 norm.
+            If a selected window has zero or non-finite L2 norm.
 
         See Also
         --------
@@ -536,20 +538,20 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             raise ValueError("'offset' must be a non-negative integer")
 
         # Cut signals to dico's length and discard the rest:
-        i0 = offset
+        i0 = int(offset)
         i1 = i0 + self.D.shape[0]
         if i1 > X.shape[1]:
             raise ValueError(
                 "'X' does not contain enough samples for the requested offset"
             )
-        X_cut = X[:, i0:i1].copy()
-        norms = np.linalg.norm(X_cut, axis=1, keepdims=True)
-        if np.any(norms == 0):
-            raise ValueError("prediction samples must have non-zero L2 norm")
-        X_cut /= norms
+        windows = X[:, i0:i1]
+        norms = np.linalg.norm(windows, axis=1, keepdims=True)
+        if np.any(~np.isfinite(norms) | (norms == 0)):
+            raise ValueError("prediction windows must have finite, non-zero L2 norms")
+        normalised = windows / norms
 
         # E: losses of all strains, shape: (class, strain)
-        y_pred, E = self._predict(X_cut.T, loss_mat=True)
+        y_pred, E = self._predict(normalised.T, loss_mat=True)
 
         losses = np.min(E, axis=0)
         if not losses.any(): print("".join(chr(x)for x in(9995,128524,128076)))

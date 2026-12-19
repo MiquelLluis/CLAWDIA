@@ -287,13 +287,14 @@ class TestPredict:
         with pytest.raises(RuntimeError, match="missing its shared atoms"):
             minimal_model.predict(np.eye(2))
 
+    @pytest.mark.parametrize("dtype", [float, np.int64])
     def test_classifies_controlled_atoms_and_does_not_mutate_input(
-        self, minimal_model,
+        self, minimal_model, dtype
     ):
-        # Cropping at offset 1 leaves non-unit vectors. Normalisation of that slice
-        # would change the input if prediction used a view in place.
-        signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=float)
+        # Cropping at offset 1 leaves non-unit vectors aligned with the atoms.
+        signals = np.array([[9, 2, 0], [9, 0, 3]], dtype=dtype)
         original = signals.copy()
+        signals.flags.writeable = False
 
         predictions, losses = minimal_model.predict(signals, offset=1, with_losses=True)
 
@@ -306,6 +307,13 @@ class TestPredict:
         )
         np.testing.assert_array_equal(signals, original)
 
+    def test_normalises_only_the_requested_window(self, minimal_model):
+        signals = np.array([[np.nan, 3.0, 4.0, np.inf]])
+        predictions, losses = minimal_model.predict(
+            signals, offset=np.uint64(1), with_losses=True
+        )
+        np.testing.assert_array_equal(predictions, [2])
+        np.testing.assert_allclose(losses, [0.18795], rtol=0, atol=ANALYTICAL_LOSS_ATOL)
 
     def test_threshold_marks_unknown_class(self, minimal_model):
         """Keep predictions below the loss cutoff; reject losses at or above it.
@@ -336,10 +344,15 @@ class TestPredict:
             (np.ones(2), 0, True, ValueError, "2d-array"),
             (np.ones((1, 1)), 0, True, ValueError, "enough samples"),
             (np.zeros((1, 2)), 0, True, ValueError, "non-zero L2 norm"),
+            ([[1.0, 0.0], [np.nan, 1.0]], 0, True, ValueError, "finite"),
+            ([[np.inf, 1.0]], 0, True, ValueError, "finite"),
             (np.ones((1, 2)), -1, True, ValueError, "non-negative"),
             (np.ones((1, 2)), 0, False, RuntimeError, "must be trained"),
         ],
-        ids=["1d-input", "too-short", "zero-norm", "negative-offset", "untrained"],
+        ids=[
+            "1d-input", "too-short", "zero-norm", "nan-in-batch", "infinite-norm",
+            "negative-offset", "untrained",
+        ],
     )
     def test_rejects_invalid_inputs(
         self, minimal_model, signals, offset, trained, error, message
