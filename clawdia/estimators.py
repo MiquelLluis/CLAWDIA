@@ -161,33 +161,84 @@ def residual_l2_norm(x: NDArray, y: NDArray) -> float:
     return float(np.linalg.norm(x - y))
 
 
-def _psd_bin_bounds(
-    ff: NDArray, *, n_samples: int, f_min: float, f_max: float
-) -> tuple[int, int]:
-    """Select positive-frequency FFT bins for a PSD band.
+def _validate_sampling_interval(at: float) -> float:
+    """Return a positive, finite sample interval in seconds."""
+    try:
+        at = float(at)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("'at' must be a positive finite number") from exc
+    if not np.isfinite(at) or at <= 0:
+        raise ValueError("'at' must be a positive finite number")
+    return at
+
+
+def _prepare_psd_band(
+    ff: NDArray,
+    *,
+    n_samples: int,
+    psd: ArrayLike | None,
+    validate_full_psd: bool = False,
+) -> tuple[slice, NDArray | None]:
+    """Select usable real FFT bins and interpolate the PSD onto them.
 
     Parameters
     ----------
-    ff : ndarray
-        Non-negative bin frequencies from a real FFT.
+    ff : ndarray of shape (n_samples // 2 + 1,)
+        Non-negative FFT bin frequencies in Hz, as returned by
+        `numpy.fft.rfftfreq` for the original signal.
     n_samples : int
-        Length of the signal before transforming.
-    f_min, f_max : float
-        Lower and upper frequency bounds in Hz.
+        Number of time-domain samples. The last bin is the Nyquist bin only
+        when this number is even.
+    psd : array_like of shape (2, n_frequencies) or None
+        At least two finite, strictly increasing frequencies in Hz in the first
+        row and one-sided power spectral density (PSD) values in the second
+        row. Pass None to use all eligible bins with unit weights.
+    validate_full_psd : bool, optional
+        If True, require all supplied frequencies and PSD values to be finite
+        and non-negative, including those outside the selected band. By
+        default, only the interpolated PSD values at the selected bins must be
+        finite and strictly positive.
 
     Returns
     -------
-    start : int
-        Inclusive start index for slicing `ff`.
-    stop : int
-        Exclusive stop index. Excludes the Nyquist bin for even lengths.
+    band : slice
+        Slice into `ff` and the corresponding real FFT. Excludes 0 Hz and, for
+        even `n_samples`, the Nyquist bin. With a PSD, the slice starts at the
+        first eligible bin at or above the lower cutoff. The upper cutoff is
+        rounded down to a bin index and used as the exclusive stop.
+    psd_band : ndarray or None
+        PSD values linearly interpolated at ``ff[band]``, one per selected bin.
+        Returns None if `psd` is None or the band is empty.
     """
-    # Begin at the first usable bin covered by the PSD interpolation grid.
-    start = max(1, int(np.searchsorted(ff, f_min, side='left')))
-    # PyCBC truncates the upper cutoff to a bin index and uses it as the
-    # exclusive slice stop. Also exclude the Nyquist bin for even lengths.
-    stop = min((n_samples + 1) // 2, int(f_max / ff[1]))
-    return start, stop
+    start, stop = 1, (n_samples + 1) // 2
+    if psd is None:
+        return slice(start, stop), None
+
+    psd = np.asarray(psd, dtype=np.float64)
+    if psd.ndim != 2 or psd.shape[0] != 2 or psd.shape[1] < 2:
+        raise ValueError("'psd' must have shape (2, M), with M >= 2")
+    frequencies, power = psd
+    if not np.all(np.isfinite(frequencies)) or np.any(
+        frequencies[1:] <= frequencies[:-1]
+    ):
+        raise ValueError("PSD frequencies must be finite and strictly increasing")
+
+    if validate_full_psd and (
+        frequencies[0] < 0 or not np.all(np.isfinite(power)) or np.any(power < 0)
+    ):
+        raise ValueError("PSD frequencies and values must be finite and non-negative")
+
+    start = max(start, int(np.searchsorted(ff, frequencies[0], side='left')))
+    # PyCBC truncates the upper cutoff to an exclusive bin index.
+    stop = min(stop, int(frequencies[-1] / ff[1]))
+    band = slice(start, stop)
+    if stop <= start:
+        return band, None
+
+    psd_band = np.interp(ff[band], frequencies, power)
+    if not np.all(np.isfinite(psd_band)) or np.any(psd_band <= 0):
+        raise ValueError("PSD must be finite and strictly positive at the included FFT bins")
+    return band, psd_band
 
 
 def inner_product_weighted(
@@ -265,6 +316,7 @@ def _prepare_inner_product(
     Reuse the window, frequency weights and spectrum of `y` across calls.
     For normalised products, also reuse its squared norm.
     """
+    at = _validate_sampling_interval(at)
     y_array = np.asarray(y)
     ns = len(y_array)
     if not np.isrealobj(y_array):
@@ -280,19 +332,7 @@ def _prepare_inner_product(
     ff = np.fft.rfftfreq(ns, d=at)
     af = ff[1]  # Frequency spacing
 
-    # Exclude 0 Hz and the even-length Nyquist bin, retaining the odd-length
-    # final positive-frequency bin. The upper index is excluded.
-    i_min, i_max = 1, (ns + 1) // 2
-
-    if psd is not None:
-        # Lowest and highest frequency cut-off taken from the given psd
-        f_min, f_max = psd[0][[0, -1]]
-        i_min, i_max = _psd_bin_bounds(ff, n_samples=ns, f_min=f_min, f_max=f_max)
-
-    band = slice(i_min, i_max)
-    psd_band = None
-    if psd is not None and i_max > i_min:
-        psd_band = sp.interpolate.interp1d(*psd, bounds_error=True)(ff[band])
+    band, psd_band = _prepare_psd_band(ff, n_samples=ns, psd=psd)
 
     def spectrum(signal: NDArray) -> NDArray[np.complex128]:
         return at * np.fft.rfft(signal * w_array)[band]
@@ -303,7 +343,7 @@ def _prepare_inner_product(
             product /= psd_band
         return 4 * af * np.sum(product).real
 
-    hy = spectrum(y_array) if i_max > i_min else None
+    hy = spectrum(y_array) if band.stop > band.start else None
     yy = None
     if normalise and hy is not None:
         with np.errstate(divide='ignore', invalid='ignore'):
