@@ -589,6 +589,13 @@ class TestMatchAndImatch:
 
 
 class TestSnr:
+    @pytest.mark.parametrize("dt", [-0.25, np.nan, np.inf])
+    def test_rejects_invalid_sampling_interval(self, dt, flat_noise_psd):
+        """A reversed time axis can otherwise yield a spurious zero SNR."""
+        signal = np.array([0.0, 1.0, 0.0, -1.0])
+        with pytest.raises(ValueError, match="positive finite"):
+            estimators.snr(signal, at=dt, psd=flat_noise_psd, window="boxcar")
+
     @pytest.mark.parametrize("scale", [1.0, -3.0], ids=["original", "scaled"])
     def test_scales_with_signal_amplitude(self, bin_centred_8hz_sinusoid, scale):
         """Recover the analytical SNR, including under a signed rescaling."""
