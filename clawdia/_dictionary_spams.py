@@ -576,6 +576,7 @@ class DictionarySpams:
             strains, patch_size=self.a_length, step=step, l2_normed=normed_windows,
             return_norm_coefs=True, allow_padding=True
         )
+        kwargs.pop("return_reg_path", None)
         codes = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
             D=self.components.T,  # ↑
@@ -629,12 +630,20 @@ class DictionarySpams:
         **kwargs
             Extra arguments passed to ``spams.lasso``. Also accepts
             `normed_windows` to control patch normalisation, as in
-            `reconstruct_minibatch`.
+            `reconstruct_minibatch`. The flag `return_reg_path` is ignored.
 
         Returns
         -------
         ndarray of shape (n_signals, n_samples)
             Reconstructed signals.
+
+        Warns
+        -----
+        UserWarning
+            If `return_reg_path` is supplied. SPAMS returns a LASSO path only
+            for the first patch in a batch. To obtain the path for the first
+            patch of each signal, call :meth:`reconstruct` separately for each
+            signal with ``return_reg_path=True``.
 
         See Also
         --------
@@ -656,6 +665,14 @@ class DictionarySpams:
         takes about 61 MiB. With modest batches or little overlap, the memory
         savings from :meth:`reconstruct_minibatch` can be small.
         """
+        if "return_reg_path" in kwargs:
+            warnings.warn(
+                "reconstruct_batch ignores 'return_reg_path'. Use "
+                "reconstruct(signal, sc_lambda, return_reg_path=True) to obtain "
+                "the LASSO path for the first patch of a single signal.",
+                UserWarning,
+                stacklevel=2,
+            )
         out = self._reconstruct_batch(signals, sc_lambda=sc_lambda, step=step, **kwargs)
 
         if normed and out.any():
@@ -703,7 +720,8 @@ class DictionarySpams:
         verbose : bool, optional
             If True (default), display a progress bar for full minibatches.
         **kwargs
-            Extra arguments passed to ``spams.lasso``.
+            Extra arguments passed to ``spams.lasso``. The flag
+            `return_reg_path` is ignored.
 
         Returns
         -------
@@ -852,6 +870,7 @@ class DictionarySpams:
             Extra keyword arguments for `clawdia.lib.semibool_bisect`.
         kwargs_lasso : dict, optional
             Extra keyword arguments for ``spams.lasso``.
+            The flag `return_reg_path` is ignored.
 
         Returns
         -------
@@ -902,6 +921,7 @@ class DictionarySpams:
         """
         kwargs_bisect = {} if kwargs_bisect is None else dict(kwargs_bisect)
         kwargs_lasso = {} if kwargs_lasso is None else dict(kwargs_lasso)
+        kwargs_lasso.pop("return_reg_path", None)
 
         if isinstance(margin, int):
             margin = signal[:margin]
@@ -921,7 +941,7 @@ class DictionarySpams:
             )
         # Function to be bisected.
         def fun(sc_lambda: float) -> float:
-            rec, _ = self._reconstruct_single(margin, sc_lambda, step=step, **kwargs_lasso)
+            rec, _, _ = self._reconstruct_single(margin, sc_lambda, step=step, **kwargs_lasso)
             return np.sum(np.abs(rec))
 
         try:
@@ -1039,6 +1059,7 @@ class DictionarySpams:
             If True (default), display minibatch and iteration progress.
         kwargs_lasso : dict, optional
             Extra arguments passed to ``spams.lasso``.
+            The flag `return_reg_path` is ignored.
 
         Returns
         -------
@@ -1186,6 +1207,7 @@ class DictionarySpams:
             and an absolute tolerance of 0.04 in log space.
         kwargs_lasso : dict, optional
             Extra arguments passed to ``spams.lasso``.
+            The flag `return_reg_path` is ignored.
         verbose : bool, optional
             If True, print optimisation results and set the optimiser's
             display level to 3 unless one was supplied.
@@ -1220,6 +1242,7 @@ class DictionarySpams:
             if 'options' in kwargs_minimize:
                 kwargs_minimize['options'] = dict(kwargs_minimize['options'])
         kwargs_lasso = {} if kwargs_lasso is None else dict(kwargs_lasso)
+        kwargs_lasso.pop("return_reg_path", None)
 
         # Trim strain and reference if limits are specified.
         sl = slice(None) if limits is None else slice(*limits)
