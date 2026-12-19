@@ -437,6 +437,38 @@ class TestLegacyLoad:
 
 
     @pytest.mark.integration
+    @pytest.mark.parametrize("resaved", [False, True], ids=["original", "resaved"])
+    def test_restores_single_shared_lrsdl_atom(self, tmp_path, resaved):
+        """Recover the same model before and after a v0.5 load/save cycle."""
+        signals = np.array(
+            [[1.0, 0.0, 0.5], [0.8, 0.0, 0.4], [0.0, 1.0, 0.5], [0.1, 0.8, 0.2]]
+        )
+        model = dictionaries.DictionaryLRSDL(lambd=0.01, lambd2=0.01, k=1, k0=1)
+        model.train(
+            signals,
+            y_true=np.array([1, 1, 2, 2]),
+            l_atoms=3,
+            iterations=2,
+            random_seed=7,
+            retain_training_data=True,
+        )
+        state = vars(model).copy()
+        state.pop("training_loss")
+        if resaved:
+            # The v0.5 loader transposed these three Fortran-contiguous arrays.
+            for key in ("D0", "X0", "Y"):
+                state[key] = state[key].T
+        destination = tmp_path / "legacy-lrsdl.npz"
+        np.savez(destination, **state)
+
+        restored = dictionaries.load(destination)
+
+        for key in ("D", "D0", "X", "X0", "Y"):
+            np.testing.assert_array_equal(getattr(restored, key), getattr(model, key))
+        assert restored.loss() == pytest.approx(model.loss())
+        np.testing.assert_array_equal(restored.predict(signals), model.predict(signals))
+
+    @pytest.mark.integration
     def test_restores_usable_lrsdl_state(self, data_dir, capsys):
         """Load and use the trusted trained LRSDL archive from the legacy format."""
         model = dictionaries.load(
