@@ -700,16 +700,17 @@ def test_match_and_snr_ignore_unused_psd_values_above_nyquist(power):
     assert match == pytest.approx(1 / np.sqrt(1.25), rel=FFT_TOL, abs=0)
 
 
-@pytest.mark.parametrize("window", ["hann", ("tukey", 0.5), 4.0])
+@pytest.mark.parametrize("window", [None, "hann", ("tukey", 0.5), 4.0])
 def test_window_samples_match_specification(window):
-    """Explicit samples and the corresponding SciPy window give the same estimates."""
+    """Explicit samples reproduce each window, including unit weights for None."""
     x, y = np.random.default_rng(42).normal(size=(2, 32))
-    samples = get_window(window, len(x))
+    samples = np.ones(len(x)) if window is None else get_window(window, len(x))
     psd = np.array([[2.5, 14.0], [1.0, 3.0]])
     for estimator, signals in [
         (estimators.snr, (x,)),
         (estimators.inner_product_weighted, (x, y)),
         (estimators.overlap, (x, y)),
+        (estimators.doverlap, (x, y)),
     ]:
         expected = estimator(*signals, at=1 / 32, psd=psd, window=window)
         actual = estimator(*signals, at=1 / 32, psd=psd, window=samples)

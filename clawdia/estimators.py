@@ -251,7 +251,7 @@ def inner_product_weighted(
     *,
     at: float,
     psd: NDArray | None = None,
-    window: _WindowSpec | ArrayLike = "hann",
+    window: _WindowSpec | ArrayLike | None = "hann",
 ) -> float:
     """Compute a noise-weighted inner product between two signals.
 
@@ -266,10 +266,10 @@ def inner_product_weighted(
         spectral density (PSD) values in the second row. The PSD is
         linearly interpolated onto the included FFT bins. By default,
         use unit frequency weights.
-    window : str, tuple, float or array_like, optional
+    window : str, tuple, float, array_like or None, optional
         Window specification for :func:`scipy.signal.windows.get_window`
         or a one-dimensional array of real window values, one per sample.
-        The default is ``'hann'``.
+        Pass None to disable windowing. The default is ``'hann'``.
 
     Returns
     -------
@@ -310,7 +310,7 @@ def _prepare_inner_product(
     *,
     at: float,
     psd: NDArray | None,
-    window: _WindowSpec | ArrayLike,
+    window: _WindowSpec | ArrayLike | None,
     normalise: bool,
 ) -> Callable[[ArrayLike], float]:
     """Return a function that computes inner products against a fixed signal.
@@ -324,7 +324,9 @@ def _prepare_inner_product(
     if not np.isrealobj(y_array):
         raise ValueError("'y' cannot be complex")
 
-    if isinstance(window, tuple) or np.isscalar(window):
+    if window is None:
+        w_array = None
+    elif isinstance(window, tuple) or np.isscalar(window):
         w_array = sp.signal.windows.get_window(window, ns)
     else:
         w_array = np.asarray(window)
@@ -337,7 +339,9 @@ def _prepare_inner_product(
     band, psd_band = _prepare_psd_band(ff, n_samples=ns, psd=psd)
 
     def spectrum(signal: NDArray) -> NDArray[np.complex128]:
-        return at * np.fft.rfft(signal * w_array)[band]
+        if w_array is not None:
+            signal = signal * w_array
+        return at * np.fft.rfft(signal)[band]
 
     def inner(a: NDArray[np.complex128], b: NDArray[np.complex128]) -> float:
         product = a * b.conj()
@@ -377,7 +381,7 @@ def overlap(
     *,
     at: float = 1.0,
     psd: NDArray | None = None,
-    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+    window: _WindowSpec | ArrayLike | None = _DEFAULT_OVERLAP_WINDOW,
 ) -> float:
     r"""Compute the normalised overlap between two signals.
 
@@ -390,9 +394,10 @@ def overlap(
     psd : ndarray of shape (2, n_frequencies), optional
         Frequencies in Hz and one-sided PSD values, as in
         `inner_product_weighted`. By default, use unit frequency weights.
-    window : str, tuple, float or array_like, optional
+    window : str, tuple, float, array_like or None, optional
         Window specification or explicit window values, as in
-        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
+        `inner_product_weighted`. Pass None to disable windowing.
+        The default is ``('tukey', 0.5)``.
 
     Returns
     -------
@@ -437,7 +442,7 @@ def doverlap(
     *,
     at: float,
     psd: NDArray | None = None,
-    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+    window: _WindowSpec | ArrayLike | None = _DEFAULT_OVERLAP_WINDOW,
 ) -> float:
     """Compute a dissimilarity from the normalised overlap.
 
@@ -449,9 +454,10 @@ def doverlap(
         Sample interval in seconds.
     psd : ndarray of shape (2, n_frequencies), optional
         Frequencies in Hz and one-sided PSD values, as in `overlap`.
-    window : str, tuple, float or array_like, optional
+    window : str, tuple, float, array_like or None, optional
         Window specification or explicit window values, as in
-        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
+        `inner_product_weighted`. Pass None to disable windowing.
+        The default is ``('tukey', 0.5)``.
 
     Returns
     -------
@@ -472,7 +478,7 @@ def _doverlap_loss(
     *,
     at: float,
     psd: NDArray | None = None,
-    window: _WindowSpec | ArrayLike = _DEFAULT_OVERLAP_WINDOW,
+    window: _WindowSpec | ArrayLike | None = _DEFAULT_OVERLAP_WINDOW,
 ) -> Callable[[ArrayLike], float]:
     """Prepare the fixed reference only when a candidate needs scoring."""
     compare = None
@@ -730,7 +736,7 @@ def snr(
     *,
     psd: NDArray,
     at: float,
-    window: _WindowSpec | ArrayLike = ("tukey", 0.5),
+    window: _WindowSpec | ArrayLike | None = ("tukey", 0.5),
 ) -> float:
     """Compute the optimal signal-to-noise ratio of a windowed strain.
 
@@ -744,9 +750,10 @@ def snr(
         included FFT bins must be finite and strictly positive.
     at : float
         Sample interval in seconds.
-    window : str, tuple, float or array_like, optional
+    window : str, tuple, float, array_like or None, optional
         Window specification or explicit window values, as in
-        `inner_product_weighted`. The default is ``('tukey', 0.5)``.
+        `inner_product_weighted`. Pass None to disable windowing.
+        The default is ``('tukey', 0.5)``.
 
     Returns
     -------
