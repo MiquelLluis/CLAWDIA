@@ -668,6 +668,21 @@ class TestSnr:
         )**2 == pytest.approx(0.5**2 / 2, rel=FFT_TOL, abs=0)
 
 
+@pytest.mark.parametrize("power", [-1.0, np.nan])
+def test_match_and_snr_ignore_unused_psd_values_above_nyquist(power):
+    """The invalid 5 Hz value cannot affect interpolation at 1–3 Hz."""
+    time = np.arange(8) / 8
+    template = np.sin(2 * np.pi * time)
+    signal = template + np.sin(2 * np.pi * 2 * time)
+    psd = np.array([[1.0, 2.0, 4.0, 5.0], [1.0, 4.0, 4.0, power]])
+
+    # The tones contribute 1 and 1/4 to SNR squared. Only the first matches.
+    snr = estimators.snr(signal, at=1 / 8, psd=psd, window="boxcar")
+    match = estimators.match(signal, template, at=1 / 8, psd=psd, window="boxcar")
+    assert snr == pytest.approx(np.sqrt(1.25), rel=FFT_TOL, abs=0)
+    assert match == pytest.approx(1 / np.sqrt(1.25), rel=FFT_TOL, abs=0)
+
+
 @pytest.mark.parametrize("window", ["hann", ("tukey", 0.5), 4.0])
 def test_window_samples_match_specification(window):
     """Explicit samples and the corresponding SciPy window give the same estimates."""
