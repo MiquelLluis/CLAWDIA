@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike
 
 from . import lib
 
-_ConfusionMode: TypeAlias = Literal['both', 'absolute', 'percent']
+_ConfusionMode: TypeAlias = Literal["both", "absolute", "percent"]
 
 
 @overload
@@ -50,7 +50,7 @@ def plot_confusion(
     *,
     ax: Axes | None = None,
     labels: Sequence[str] | None = None,
-    mode: _ConfusionMode = 'both',
+    mode: _ConfusionMode = "both",
     vmin: float | None = None,
     vmax: float | None = None,
     cmap: str | Colormap = "PaleBlues",
@@ -113,28 +113,30 @@ def plot_confusion(
     false positives and false negatives.
     """
     cmat = np.asarray(cmat)
-    with np.errstate(divide='ignore', invalid='ignore'):
+    with np.errstate(divide="ignore", invalid="ignore"):
         cmat_perc = np.nan_to_num(cmat / np.sum(cmat, axis=1, keepdims=True))
         cmat_perc_rounded = lib.confusion_percent_int(cmat)
-    
-    if mode == 'both':
+
+    if mode == "both":
         if plt.rcParams["text.usetex"]:
-            format_str = lambda *args: '{}\n{:d}%'.format(*args).replace('%', r'\,\%')
+            format_str = lambda *args: "{}\n{:d}%".format(*args).replace("%", r"\,\%")
         else:
-            format_str = lambda *args: '{}\n{:d}%'.format(*args)
-    elif mode == 'percent':
+            format_str = lambda *args: "{}\n{:d}%".format(*args)
+    elif mode == "percent":
         if plt.rcParams["text.usetex"]:
-            format_str = lambda *args: f'{args[1]:d}%'.replace('%', r'\,\%')
+            format_str = lambda *args: f"{args[1]:d}%".replace("%", r"\,\%")
         else:
-            format_str = lambda *args: f'{args[1]:d}%'
-    elif mode == 'absolute':
+            format_str = lambda *args: f"{args[1]:d}%"
+    elif mode == "absolute":
         format_str = lambda *args: str(args[0])
     else:
         raise ValueError("mode can only be 'absolute', 'percent' or 'both'")
-    
+
     if not callable(cmap):
         if cmap == "PaleBlues":
-            cmap = _desaturate_cmap(plt.cm.Blues, desaturation_factor=0.8, brightness_boost=0.2)
+            cmap = _desaturate_cmap(
+                plt.cm.Blues, desaturation_factor=0.8, brightness_boost=0.2
+            )
         elif isinstance(cmap, str):
             cmap = plt.get_cmap(cmap)
         else:
@@ -144,7 +146,9 @@ def plot_confusion(
 
     cmat_str = np.empty_like(cmat_perc, dtype=object)
     for i_true, i_pred in it.product(range(n_classes), repeat=2):
-        cmat_str[i_true, i_pred] = format_str(cmat[i_true, i_pred], cmat_perc_rounded[i_true, i_pred])
+        cmat_str[i_true, i_pred] = format_str(
+            cmat[i_true, i_pred], cmat_perc_rounded[i_true, i_pred]
+        )
 
     if ax is None:
         fig, _ax = plt.subplots(**kwargs)
@@ -152,20 +156,17 @@ def plot_confusion(
         fig, _ax = None, ax
 
     _ax.imshow(cmat_perc, cmap=cmap, vmin=vmin, vmax=vmax)
-    
+
     for i_true, i_pred in it.product(range(n_classes), repeat=2):
         _ax.annotate(
-            cmat_str[i_true, i_pred],
-            xy=(i_pred, i_true),
-            ha='center',
-            va='center'
+            cmat_str[i_true, i_pred], xy=(i_pred, i_true), ha="center", va="center"
         )
-    
+
     _ax.grid(False)
 
     # Change the frame (axes spines) color to gray
     for spine in _ax.spines.values():
-        spine.set_edgecolor('gray')
+        spine.set_edgecolor("gray")
 
     # Set X and Y labels
     _ax.set_xlabel("Predicted")
@@ -184,7 +185,7 @@ def plot_confusion(
 
     # Move X-axis ticks and label to the top
     _ax.xaxis.tick_top()
-    _ax.xaxis.set_label_position('top')
+    _ax.xaxis.set_label_position("top")
 
     return fig
 
@@ -226,20 +227,20 @@ def plot_dictionary(
         raise TypeError("'c' must be an integer")
     if c <= 0:
         raise ValueError("'c' must be positive")
-    if c ** 2 > atoms.shape[0]:
+    if c**2 > atoms.shape[0]:
         raise ValueError("there are not enough atoms for the requested grid")
 
     fig, axs = plt.subplots(ncols=c, nrows=c, **plot_kw)
     if c == 1:
         axs = np.asarray(axs).reshape(1, 1)
     for i in range(c**2):
-        ax = axs[i//c,i%c]
+        ax = axs[i // c, i % c]
         ax.plot(atoms[i], lw=1)
         ax.set_ylim(ylim)
-        ax.axis('off')
+        ax.axis("off")
     fig.tight_layout()
     fig.subplots_adjust(wspace=0, hspace=0)
-    
+
     return fig
 
 
@@ -272,4 +273,6 @@ def _desaturate_cmap(
         r, g, b = hls_to_rgb(h, l, s)  # Convert back to RGB
         modified_colors.append((r, g, b, a))  # Add the alpha channel back
 
-    return LinearSegmentedColormap.from_list("DesaturatedBrightenedBlues", modified_colors)
+    return LinearSegmentedColormap.from_list(
+        "DesaturatedBrightenedBlues", modified_colors
+    )

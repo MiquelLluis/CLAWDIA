@@ -8,8 +8,12 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 PCG64Seed: TypeAlias = (
-    int | list[int] | tuple[int, ...] | NDArray[np.integer[Any]]
-    | np.random.SeedSequence | None
+    int
+    | list[int]
+    | tuple[int, ...]
+    | NDArray[np.integer[Any]]
+    | np.random.SeedSequence
+    | None
 )
 
 # Default values same as Scipy's `optimize._zeros_py.py` module.
@@ -38,7 +42,7 @@ def abs_normalise(array: NDArray, *, axis: int | tuple[int, ...] | None = -1) ->
     --------
     l2_normalise : Normalise using the Euclidean norm.
     """
-    with np.errstate(divide='ignore', invalid='ignore'):
+    with np.errstate(divide="ignore", invalid="ignore"):
         array /= np.max(np.abs(array), axis=axis, keepdims=True)
         np.nan_to_num(array, copy=False)
 
@@ -118,7 +122,7 @@ def _l2_normalise_with_norms(
     array: NDArray, *, axis: int | tuple[int, ...] | None
 ) -> NDArray[np.floating]:
     """Normalise in place and return the original L2 norms with axes retained."""
-    with np.errstate(divide='ignore', invalid='ignore'):
+    with np.errstate(divide="ignore", invalid="ignore"):
         norms = np.asarray(np.linalg.norm(array, axis=axis, keepdims=True))
         array /= norms
         np.nan_to_num(array, copy=False)
@@ -203,13 +207,13 @@ def semibool_bisect(
 
     fa = f(a, *args)
     fb = f(b, *args)
-    solver_stats: dict[str, float | int | bool] = {'funcalls': 2}
+    solver_stats: dict[str, float | int | bool] = {"funcalls": 2}
     if (fa == 0) == (fb == 0):
         raise BoundaryError("There isn't a boundary point in the 0 zone")
     if fa == 0:
         a, b = b, a
         fa, fb = fb, fa
-    
+
     dm = b - a
     for i in range(maxiter):
         dm *= 0.5
@@ -217,23 +221,23 @@ def semibool_bisect(
         if verbose:
             print(f" iteration {i}, evaluating f({xm}) ...")
         fm = f(xm, *args)
-        solver_stats['funcalls'] += 1
+        solver_stats["funcalls"] += 1
         if fm != 0:
             a = xm
             fa = fm
-        if abs(dm) < xtol + rtol*abs(xm):
-            solver_stats['converged'] = True
-            solver_stats['niters'] = i + 1
-            solver_stats['x'] = a  # Last point where f(x) != 0
-            solver_stats['f'] = fa
+        if abs(dm) < xtol + rtol * abs(xm):
+            solver_stats["converged"] = True
+            solver_stats["niters"] = i + 1
+            solver_stats["x"] = a  # Last point where f(x) != 0
+            solver_stats["f"] = fa
             return solver_stats
 
     # Not converged
-    solver_stats['converged'] = False
-    solver_stats['niters'] = int(maxiter)
-    solver_stats['x'] = a
-    solver_stats['f'] = fa
-    
+    solver_stats["converged"] = False
+    solver_stats["niters"] = int(maxiter)
+    solver_stats["x"] = a
+    solver_stats["f"] = fa
+
     return solver_stats
 
 
@@ -249,13 +253,17 @@ def _patch_grid(
     padding : int
         Number of zero samples to append to the right of each signal.
     """
-    if isinstance(patch_size, (bool, np.bool_)) or not isinstance(
-        patch_size, (int, np.integer)
-    ) or patch_size <= 0:
+    if (
+        isinstance(patch_size, (bool, np.bool_))
+        or not isinstance(patch_size, (int, np.integer))
+        or patch_size <= 0
+    ):
         raise ValueError("'patch_size' must be a positive integer")
-    if isinstance(step, (bool, np.bool_)) or not isinstance(
-        step, (int, np.integer)
-    ) or step <= 0:
+    if (
+        isinstance(step, (bool, np.bool_))
+        or not isinstance(step, (int, np.integer))
+        or step <= 0
+    ):
         raise ValueError("'step' must be a positive integer")
 
     patch_size = int(patch_size)
@@ -406,9 +414,11 @@ def extract_patches(
         or n_patches < 0
     ):
         raise ValueError("'n_patches' must be a non-negative integer or None")
-    if isinstance(patch_min, (bool, np.bool_)) or not isinstance(
-        patch_min, (int, np.integer)
-    ) or not 1 <= patch_min <= patch_size:
+    if (
+        isinstance(patch_min, (bool, np.bool_))
+        or not isinstance(patch_min, (int, np.integer))
+        or not 1 <= patch_min <= patch_size
+    ):
         raise ValueError("'patch_min' must be an integer between 1 and 'patch_size'")
 
     if signals.ndim == 1:
@@ -458,7 +468,7 @@ def extract_patches(
             warnings.warn(
                 "'signals' cannot be fully divided into patches, the last"
                 f" {trailing} bins of each signal will be left out",
-                RuntimeWarning
+                RuntimeWarning,
             )
     l_signals = signals.shape[1]
 
@@ -466,9 +476,9 @@ def extract_patches(
     # extract patches for each signal.
 
     if limits is None:
-        window_limits = [(0, l_signals-patch_size+1)] * n_signals
+        window_limits = [(0, l_signals - patch_size + 1)] * n_signals
         max_patches = max_pps * n_signals
-    
+
     else:
         window_limits = []
         max_patches = 0
@@ -478,21 +488,19 @@ def extract_patches(
             p1 -= patch_min - 1
             p0 = max(p0, 0)
             p1 = min(p1, l_signals - patch_size + 1)
-            
+
             window_limits.append((p0, p1))
             max_patches += len(range(p0, p1, step))
 
     if n_patches is None:
         n_patches = max_patches
-    
+
     elif n_patches > max_patches:
         raise ValueError(
             f"the keyword argument 'n_patches' ({n_patches}) exceeds"
             f" the maximum number of patches that can be extracted ({max_patches})."
         )
-    
-    
-    
+
     patches = np.empty((n_patches, patch_size), dtype=signals.dtype)
 
     # Extract all possible patches.
@@ -502,7 +510,7 @@ def extract_patches(
             for i in range(n_signals):
                 p0, p1 = window_limits[i]
                 for j in range(p0, p1, step):
-                    patches[k] = signals[i, j:j+patch_size]
+                    patches[k] = signals[i, j : j + patch_size]
                     k += 1
         else:
             # Discard all-zero patches; shrink output accordingly.
@@ -510,7 +518,7 @@ def extract_patches(
             for i in range(n_signals):
                 p0, p1 = window_limits[i]
                 for j in range(p0, p1, step):
-                    patch = signals[i, j:j+patch_size]
+                    patch = signals[i, j : j + patch_size]
                     if patch.any():
                         collected.append(patch)
             if collected:
@@ -528,7 +536,7 @@ def extract_patches(
                     RuntimeWarning,
                     stacklevel=2,
                 )
-    
+
     # Extract a limited number of patches randomly selected.
     elif n_patches:
         eligible_signals = range(n_signals)
@@ -536,8 +544,9 @@ def extract_patches(
             # The possible windows jointly cover the samples from the first
             # window's start to the last window's end.
             eligible_signals = [
-                i for i, (start, stop) in enumerate(window_limits)
-                if start < stop and signals[i, start:stop + patch_size - 1].any()
+                i
+                for i, (start, stop) in enumerate(window_limits)
+                if start < stop and signals[i, start : stop + patch_size - 1].any()
             ]
             if not eligible_signals:
                 raise ValueError(
@@ -547,11 +556,11 @@ def extract_patches(
         for k in range(n_patches):
             i = eligible_signals[rng.integers(0, len(eligible_signals))]
             j = rng.integers(*window_limits[i])
-            signal_aux = signals[i, j:j+patch_size]
+            signal_aux = signals[i, j : j + patch_size]
             if not allow_allzeros:
                 while not signal_aux.any():
                     j = rng.integers(*window_limits[i])
-                    signal_aux = signals[i, j:j+patch_size]
+                    signal_aux = signals[i, j : j + patch_size]
             patches[k] = signal_aux
 
     if l2_normed:
@@ -588,9 +597,11 @@ def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     patches = np.asarray(patches)
     if patches.ndim != 2 or patches.shape[0] == 0 or patches.shape[1] == 0:
         raise ValueError("'patches' must be a non-empty 2d-array")
-    if isinstance(step, (bool, np.bool_)) or not isinstance(
-        step, (int, np.integer)
-    ) or not 1 <= step <= patches.shape[1]:
+    if (
+        isinstance(step, (bool, np.bool_))
+        or not isinstance(step, (int, np.integer))
+        or not 1 <= step <= patches.shape[1]
+    ):
         raise ValueError(
             "'step' must be a positive integer no larger than the patch length"
         )
@@ -601,8 +612,8 @@ def merge_patches(patches: ArrayLike, *, step: int) -> NDArray:
     reconstructed = np.zeros(total_len, dtype=patches.dtype)
     normaliser = np.zeros_like(reconstructed)
     for i in range(n_patches):
-        reconstructed[i*step:i*step+l_patches] += patches[i]
-        normaliser[i*step:i*step+l_patches] += 1
+        reconstructed[i * step : i * step + l_patches] += patches[i]
+        normaliser[i * step : i * step + l_patches] += 1
     reconstructed /= normaliser
 
     return reconstructed

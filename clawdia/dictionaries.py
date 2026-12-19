@@ -21,7 +21,7 @@ from ._dictionary_io import load_state
 from ._dictionary_lrsdl import DictionaryLRSDL, _discard_unused_lrsdl_settings
 from ._dictionary_spams import DictionarySpams
 
-__all__ = ['DictionaryLRSDL', 'DictionarySpams', 'load', 'save']
+__all__ = ["DictionaryLRSDL", "DictionarySpams", "load", "save"]
 
 
 def load(
@@ -71,35 +71,37 @@ def load(
     """
     dico_raw, is_legacy = load_state(file, allow_pickle=allow_pickle)
 
-    if '_dictionary_type' in dico_raw:
-        dictionary_type = dico_raw.pop('_dictionary_type')
+    if "_dictionary_type" in dico_raw:
+        dictionary_type = dico_raw.pop("_dictionary_type")
         if not isinstance(dictionary_type, str):
             raise ValueError("The stored dictionary type must be a string.")
     else:
         # Older archives predate the explicit type field.
-        dictionary_type = 'DictionaryLRSDL' if 'lambd2' in dico_raw else 'DictionarySpams'
-
-    if dictionary_type == 'DictionaryLRSDL':
-        _discard_unused_lrsdl_settings(dico_raw)
-        if dico_raw['k0'] == 0:
-            # Older archives can contain Dictol's zero placeholder.
-            dico_raw.pop('X0', None)
-        dico = DictionaryLRSDL(
-            lambd=dico_raw.pop('lambd'),
-            lambd2=dico_raw.pop('lambd2'),
-            k=dico_raw.pop('k'),
-            k0=dico_raw.pop('k0'),
-            eta=dico_raw.pop('eta'),
+        dictionary_type = (
+            "DictionaryLRSDL" if "lambd2" in dico_raw else "DictionarySpams"
         )
-    
-    elif dictionary_type == 'DictionarySpams':
-        dict_init = dico_raw.pop('dict_init')
-        
+
+    if dictionary_type == "DictionaryLRSDL":
+        _discard_unused_lrsdl_settings(dico_raw)
+        if dico_raw["k0"] == 0:
+            # Older archives can contain Dictol's zero placeholder.
+            dico_raw.pop("X0", None)
+        dico = DictionaryLRSDL(
+            lambd=dico_raw.pop("lambd"),
+            lambd2=dico_raw.pop("lambd2"),
+            k=dico_raw.pop("k"),
+            k0=dico_raw.pop("k0"),
+            eta=dico_raw.pop("eta"),
+        )
+
+    elif dictionary_type == "DictionarySpams":
+        dict_init = dico_raw.pop("dict_init")
+
         # For backwards compatibility with versions previous to v0.4,
         # transpose it from Fortran to C order.
         if is_legacy and dict_init.flags.f_contiguous:
             dict_init = dict_init.T
-        
+
         # A saved dictionary can have been initialised with ignore_completeness=True.
         dico = DictionarySpams(dict_init=dict_init, ignore_completeness=True)
     else:
@@ -119,13 +121,13 @@ def load(
 
         if (
             isinstance(dico, DictionaryLRSDL)
-            and key in {'D_range', 'Y_range'}
+            and key in {"D_range", "Y_range"}
             and isinstance(value, np.ndarray)
         ):
             value = value.tolist()
 
         setattr(dico, key, value)
-    
+
     return dico
 
 

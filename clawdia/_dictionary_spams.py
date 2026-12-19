@@ -48,15 +48,13 @@ overlap is high. The best target can vary with hardware and workload.
 """
 
 # Remove warning from OpenMP, present in older versions of python-spams.
-if not '__version__' in dir(spams) or spams.__version__ <= '2.6.5.4': # pyright: ignore[reportAttributeAccessIssue]
+if not "__version__" in dir(spams) or spams.__version__ <= "2.6.5.4":  # pyright: ignore[reportAttributeAccessIssue]
     import os
-    os.environ['KMP_WARNINGS'] = 'FALSE'
+
+    os.environ["KMP_WARNINGS"] = "FALSE"
 
 
-def _train_dl_checked(
-    X: NDArray,
-    **kwargs: Any
-) -> tuple[NDArray, dict[str, Any]]:
+def _train_dl_checked(X: NDArray, **kwargs: Any) -> tuple[NDArray, dict[str, Any]]:
     """Train with SPAMS and validate the returned dictionary and model.
 
     Parameters
@@ -208,6 +206,7 @@ class DictionarySpams:
     .. [1] SPAMS for Python documentation.
            https://thoth.inrialpes.fr/people/mairal/spams/doc-python/html/
     """
+
     def __init__(
         self,
         *,
@@ -230,7 +229,7 @@ class DictionarySpams:
         mode_traindl: int = 0,
         modeD_traindl: int = 0,
         mode_lasso: int = 2,
-        identifier: str = '',
+        identifier: str = "",
     ) -> None:
         self.model = model
         self.dict_init = dict_init
@@ -239,7 +238,9 @@ class DictionarySpams:
         self.lambda1 = lambda1
         self.batch_size = batch_size
         self.n_iter = n_iter
-        self.t_train: float | None = -n_iter if n_iter is not None and n_iter < 0 else None
+        self.t_train: float | None = (
+            -n_iter if n_iter is not None and n_iter < 0 else None
+        )
         self.trained = trained
         self.n_train = n_train
         self.mode_traindl = mode_traindl
@@ -247,7 +248,9 @@ class DictionarySpams:
         self.mode_lasso = mode_lasso
         self.identifier = identifier
 
-        self._check_initial_parameters(signal_pool, ignore_completeness=ignore_completeness)
+        self._check_initial_parameters(
+            signal_pool, ignore_completeness=ignore_completeness
+        )
 
         # Explicit initial dictionary (trained or not).
         if self.dict_init is not None:
@@ -266,7 +269,7 @@ class DictionarySpams:
                 l2_normed=l2_normed,
                 allow_allzeros=allow_allzeros,
                 patch_min=patch_min,
-                random_state=random_state
+                random_state=random_state,
             )
             self.components = self.dict_init
 
@@ -326,13 +329,17 @@ class DictionarySpams:
             if not warm_start:
                 raise ValueError("the dictionary has already been trained")
             if lambda1 is not None and lambda1 != self.lambda1:
-                raise ValueError("the 'lambda1' parameter must be the same "
-                                 "as the one used at the previous training")
+                raise ValueError(
+                    "the 'lambda1' parameter must be the same "
+                    "as the one used at the previous training"
+                )
 
         if patches.shape[1] != self.a_length:
-            raise ValueError("the length of 'patches' must be the same as the"
-                             " atoms of the dictionary")
-        
+            raise ValueError(
+                "the length of 'patches' must be the same as the"
+                " atoms of the dictionary"
+            )
+
         if n_iter is None:
             n_iter = self.n_iter
         if n_iter is None:
@@ -341,7 +348,7 @@ class DictionarySpams:
         if lambda1 is None:
             if self.lambda1 is None:
                 raise TypeError("'lambda1' not specified")
-            
+
             lambda1 = self.lambda1
 
         tic = time.perf_counter()
@@ -358,7 +365,7 @@ class DictionarySpams:
             verbose=verbose,
             numThreads=threads,
             return_model=True,
-            **kwargs
+            **kwargs,
         )
         self.components = components.T
         self.model = model
@@ -369,7 +376,7 @@ class DictionarySpams:
                 # A previous training run supplies both counters.
                 assert self.n_iter is not None and self.t_train is not None
             if n_iter < 0:
-                self.n_iter += model['iter']
+                self.n_iter += model["iter"]
                 self.t_train += -n_iter
             else:
                 self.n_iter += n_iter
@@ -381,7 +388,7 @@ class DictionarySpams:
             self.n_train = patches.shape[0]
 
             if n_iter < 0:
-                self.n_iter = model['iter']
+                self.n_iter = model["iter"]
                 self.t_train = -n_iter
             else:
                 self.n_iter = n_iter
@@ -407,7 +414,7 @@ class DictionarySpams:
             step=step,
             l2_normed=True,
             return_norm_coefs=True,
-            allow_padding=True
+            allow_padding=True,
         )
         result = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
@@ -415,7 +422,7 @@ class DictionarySpams:
             lambda1=sc_lambda,
             mode=self.mode_lasso,
             return_reg_path=return_reg_path,
-            **kwargs_lasso
+            **kwargs_lasso,
         )
         if isinstance(result, tuple):
             code, path = result
@@ -424,7 +431,7 @@ class DictionarySpams:
 
         patches = ((self.components.T @ code) * norms).T
 
-        signal_rec = lib.merge_patches(patches, step=step)[:signal.size]
+        signal_rec = lib.merge_patches(patches, step=step)[: signal.size]
 
         return signal_rec, code, path
 
@@ -582,8 +589,12 @@ class DictionarySpams:
         if TYPE_CHECKING:
             assert self.a_length is not None
         patches, norms = lib.extract_patches(
-            strains, patch_size=self.a_length, step=step, l2_normed=normed_windows,
-            return_norm_coefs=True, allow_padding=True
+            strains,
+            patch_size=self.a_length,
+            step=step,
+            l2_normed=normed_windows,
+            return_norm_coefs=True,
+            allow_padding=True,
         )
         kwargs.pop("return_reg_path", None)
         codes = spams.lasso(
@@ -591,18 +602,18 @@ class DictionarySpams:
             D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
-            **kwargs
+            **kwargs,
         )
-        
+
         patches = ((self.components.T @ codes) * norms).T
         lp = patches.shape[1]
         np_ = patches.shape[0] // ns  # Number of patches per strain
-        patches = patches.reshape(ns, np_, lp, order='C')
+        patches = patches.reshape(ns, np_, lp, order="C")
 
         reconstructions = np.empty_like(strains)
         for i in range(ns):
             reconstruction = lib.merge_patches(patches[i], step=step)
-            reconstructions[i] = reconstruction[:strains.shape[1]]
+            reconstructions[i] = reconstruction[: strains.shape[1]]
 
         return reconstructions
 
@@ -758,9 +769,14 @@ class DictionarySpams:
             if TYPE_CHECKING:
                 assert self.a_length is not None
             patches_per_signal, _ = lib._patch_grid(
-                signals.shape[1], patch_size=self.a_length, step=step, allow_padding=True
+                signals.shape[1],
+                patch_size=self.a_length,
+                step=step,
+                allow_padding=True,
             )
-            bytes_per_signal = patches_per_signal * int(self.a_length) * signals.itemsize
+            bytes_per_signal = (
+                patches_per_signal * int(self.a_length) * signals.itemsize
+            )
             signals_in_budget = _RECONSTRUCTION_PATCH_TARGET_BYTES // bytes_per_signal
             batchsize = min(n_signals, max(1, signals_in_budget))
         elif batchsize <= 0:
@@ -775,7 +791,11 @@ class DictionarySpams:
             i1 = i0 + batchsize
             minibatch = signals[i0:i1]
             out[i0:i1] = self._reconstruct_batch(
-                minibatch, sc_lambda=sc_lambda, step=step, normed_windows=normed_windows, **kwargs
+                minibatch,
+                sc_lambda=sc_lambda,
+                step=step,
+                normed_windows=normed_windows,
+                **kwargs,
             )
 
         if normed and out.any():
@@ -935,27 +955,42 @@ class DictionarySpams:
                 "'margin': expected types 'int', 'tuple' or 'NDArray'; "
                 f"got '{type(margin).__name__}'."
             )
+
         # Function to be bisected.
         def fun(sc_lambda: float) -> float:
-            rec, _, _ = self._reconstruct_single(margin, sc_lambda, step=step, **kwargs_lasso)
+            rec, _, _ = self._reconstruct_single(
+                margin, sc_lambda, step=step, **kwargs_lasso
+            )
             return np.sum(np.abs(rec))
 
         try:
             with warnings.catch_warnings():
                 # Ignore specific warning from extract_patches since here we do
                 # not care about reconstructing the entire strain (margin).
-                warnings.filterwarnings("ignore", message="'signals' cannot be fully divided into patches.*")
+                warnings.filterwarnings(
+                    "ignore", message="'signals' cannot be fully divided into patches.*"
+                )
                 result = lib.semibool_bisect(fun, *lambda_lims, **kwargs_bisect)
-        
+
         except lib.BoundaryError:
             rec = np.zeros_like(signal)
             code = None
-            result = {'x': np.min(lambda_lims), 'f': 0., 'converged': False, 'niters': 0, 'funcalls': 2}
-        
+            result = {
+                "x": np.min(lambda_lims),
+                "f": 0.0,
+                "converged": False,
+                "niters": 0,
+                "funcalls": 2,
+            }
+
         else:
             rec, code = self.reconstruct(
-                signal, result['x'], step=step, normed=normed, with_code=True,
-                **kwargs_lasso
+                signal,
+                result["x"],
+                step=step,
+                normed=normed,
+                with_code=True,
+                **kwargs_lasso,
             )
 
         return (rec, code, result) if full_output else rec
@@ -1091,21 +1126,27 @@ class DictionarySpams:
 
         # First iteration outside:
         if verbose:
-                print("\nIteration 0")
-                print(f"Signals remaining: {n_signals}")
-        
+            print("\nIteration 0")
+            print(f"Signals remaining: {n_signals}")
+
         step_reconstructions = self.reconstruct_minibatch(
-            signals, sc_lambda=sc_lambda, step=step, batchsize=batchsize,
+            signals,
+            sc_lambda=sc_lambda,
+            step=step,
+            batchsize=batchsize,
             normed=False,  # Normalisation is (optionally) applied at the END.
             normed_windows=False,  # See NOTE in the docstring.
-            verbose=verbose, **kwargs_lasso
+            verbose=verbose,
+            **kwargs_lasso,
         )
         final_reconstructions = step_reconstructions.copy()
         residuals = signals - step_reconstructions
 
         # Stop conditions
         iters = np.ones(n_signals, dtype=int)
-        finished = ~step_reconstructions.any(axis=1)  # In case any reconstructions are 0 already.
+        finished = ~step_reconstructions.any(
+            axis=1
+        )  # In case any reconstructions are 0 already.
         residuals_old = residuals.copy()
 
         while not np.all(finished) and iters.max() < max_iter:
@@ -1121,14 +1162,16 @@ class DictionarySpams:
                 normed=False,  # Normalisation is (optionally) applied at the END.
                 normed_windows=False,  # See NOTE in the docstring.
                 verbose=verbose,
-                **kwargs_lasso
+                **kwargs_lasso,
             )
             final_reconstructions[~finished] += step_reconstructions
             residuals[~finished] -= step_reconstructions
 
             # Stop conditions
             iters[~finished] += 1
-            residual_decrease = np.linalg.norm(residuals[~finished] - residuals_old[~finished], axis=1)
+            residual_decrease = np.linalg.norm(
+                residuals[~finished] - residuals_old[~finished], axis=1
+            )
             finished[~finished] = residual_decrease < threshold
             residuals_old = residuals.copy()
 
@@ -1145,9 +1188,12 @@ class DictionarySpams:
 
         if normed:
             lib.abs_normalise(final_reconstructions, axis=1)
-        
-        return (final_reconstructions, residuals, iters) if full_output else final_reconstructions
 
+        return (
+            (final_reconstructions, residuals, iters)
+            if full_output
+            else final_reconstructions
+        )
 
     def reconstruct_loss_optimised(
         self,
@@ -1157,8 +1203,8 @@ class DictionarySpams:
         step: int = 1,
         limits: tuple[int, ...] | list[int] | NDArray[np.integer[Any]] | None = None,
         loss_func: (
-            Literal['overlap', 'match', 'ssim'] | Callable[[NDArray, NDArray], float]
-        ) = 'overlap',
+            Literal["overlap", "match", "ssim"] | Callable[[NDArray, NDArray], float]
+        ) = "overlap",
         normed: bool = True,
         kwargs_minimize: dict[str, Any] | None = None,
         kwargs_lasso: dict[str, Any] | None = None,
@@ -1229,14 +1275,14 @@ class DictionarySpams:
         """
         if kwargs_minimize is None:
             kwargs_minimize = {
-                'method': 'bounded',
-                'bounds': (-2, 1),
-                'options': {'maxiter': 100, 'xatol': 0.04}
+                "method": "bounded",
+                "bounds": (-2, 1),
+                "options": {"maxiter": 100, "xatol": 0.04},
             }
         else:
             kwargs_minimize = dict(kwargs_minimize)
-            if 'options' in kwargs_minimize:
-                kwargs_minimize['options'] = dict(kwargs_minimize['options'])
+            if "options" in kwargs_minimize:
+                kwargs_minimize["options"] = dict(kwargs_minimize["options"])
         kwargs_lasso = {} if kwargs_lasso is None else dict(kwargs_lasso)
         kwargs_lasso.pop("return_reg_path", None)
 
@@ -1246,15 +1292,15 @@ class DictionarySpams:
         strain_ = strain[sl]
 
         # Set the loss function:
-        if loss_func == 'match':
+        if loss_func == "match":
             lossf = lambda x: estimators.imatch(x, reference_)
             _worst = 1.0
-            _eps = 1e-2    # start a hair above worst
-        elif loss_func == 'ssim':
+            _eps = 1e-2  # start a hair above worst
+        elif loss_func == "ssim":
             lossf = lambda x: estimators.dssim(x, reference_)
             _worst = 0.5
-            _eps = 1e-2    # start a hair above worst
-        elif loss_func == 'overlap':
+            _eps = 1e-2  # start a hair above worst
+        elif loss_func == "overlap":
             # The closure inside `_doverlap_loss` reuses the FFT of the
             # reference.
             lossf = estimators._doverlap_loss(reference_, at=1)
@@ -1262,13 +1308,13 @@ class DictionarySpams:
             _eps = 1e-3    # keep this very close to 0.5
         elif callable(loss_func):
             lossf = lambda x: loss_func(x, reference_)
-            _worst = 1.0   # conservative default
+            _worst = 1.0  # conservative default
             _eps = 1e-2
         else:
             raise ValueError(f"loss function '{loss_func}' not implemented")
-        
+
         # Extract log10-lambda search bounds if provided; else default to [0.01, 10] => [-2, 1]
-        log_bounds = kwargs_minimize.get('bounds', (np.log10(0.01), np.log10(10.0)))
+        log_bounds = kwargs_minimize.get("bounds", (np.log10(0.01), np.log10(10.0)))
         if log_bounds[0] > log_bounds[1]:
             log_bounds = log_bounds[::-1]
         log_l_min, log_l_max = float(log_bounds[0]), float(log_bounds[1])
@@ -1277,12 +1323,12 @@ class DictionarySpams:
             log_l_min, log_l_max = -2.0, 1.0
         if log_l_min == log_l_max:
             raise ValueError("'bounds' must contain two distinct values")
-        
+
         # Build a gentle positive slope so the penalty increases with
         # log10(lambda). Make it span a modest delta across the search range;
         # this keeps it dominant only when rec==0. For dOverlap keep the rise
         # small; for DSSIM allow a bit more headroom.
-        span = 0.10 if loss_func == 'overlap' else 0.25
+        span = 0.10 if loss_func == "overlap" else 0.25
         slope = span / (log_l_max - log_l_min)
         intercept = _worst + _eps  # start just above the worst value
 
@@ -1295,8 +1341,10 @@ class DictionarySpams:
 
         def cost_function(l_rec_log: float) -> float:
             nonlocal best_evaluation
-            l_rec = 10 ** l_rec_log  # Opitimizes lambda in log. space!
-            rec = self.reconstruct(strain_, l_rec, step=step, normed=normed, **kwargs_lasso)
+            l_rec = 10**l_rec_log  # Opitimizes lambda in log. space!
+            rec = self.reconstruct(
+                strain_, l_rec, step=step, normed=normed, **kwargs_lasso
+            )
             if rec.any():
                 candidate_loss = lossf(rec)
             else:
@@ -1304,10 +1352,7 @@ class DictionarySpams:
                 candidate_loss = _null_penalty(l_rec_log)
 
             # Keep the best reconstruction
-            if (
-                best_evaluation is None
-                or candidate_loss <= best_evaluation[1]
-            ):
+            if best_evaluation is None or candidate_loss <= best_evaluation[1]:
                 best_evaluation = (l_rec_log, candidate_loss, rec)
 
             return candidate_loss
@@ -1315,27 +1360,31 @@ class DictionarySpams:
         if verbose:
             # Add maximum verbosity to `scipy.optimize.minimize_scalar`, unless
             # the `disp` option is present.
-            if 'options' in kwargs_minimize:
-                if 'disp' not in kwargs_minimize['options']:
-                    kwargs_minimize['options']['disp'] = 3
+            if "options" in kwargs_minimize:
+                if "disp" not in kwargs_minimize["options"]:
+                    kwargs_minimize["options"]["disp"] = 3
             else:
-                kwargs_minimize['options'] = {'disp': 3}
+                kwargs_minimize["options"] = {"disp": 3}
 
         # Current tested version of SciPy (1.17.1) lacks type annotations for
         # `minimize_scalar()`.
         result = cast(
             scipy.optimize.OptimizeResult,
-            scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize)
+            scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize),
         )
-        l_opt = 10 ** result['x']
-        if best_evaluation is not None and best_evaluation[0] == result['x']:
+        l_opt = 10 ** result["x"]
+        if best_evaluation is not None and best_evaluation[0] == result["x"]:
             _, loss, rec_optimised = best_evaluation
         else:
             # Custom optimisers may report a point they did not evaluate.
             rec_optimised = self.reconstruct(
                 strain_, l_opt, step=step, normed=normed, **kwargs_lasso
             )
-            loss = lossf(rec_optimised) if rec_optimised.any() else _null_penalty(result['x'])
+            loss = (
+                lossf(rec_optimised)
+                if rec_optimised.any()
+                else _null_penalty(result["x"])
+            )
 
         # If the section to be optimised was shorter than the whole strain,
         # we need to reconstruct the whole strain with the found lambda.
@@ -1343,23 +1392,17 @@ class DictionarySpams:
         if limits is not None:
             if verbose:
                 print("Reconstructing the whole strain with the optimal lambda found.")
-            rec = self.reconstruct(strain, l_opt, step=step, normed=normed, **kwargs_lasso)
+            rec = self.reconstruct(
+                strain, l_opt, step=step, normed=normed, **kwargs_lasso
+            )
         else:
             rec = rec_optimised
 
         if verbose:
-            success = result['success']
-            print(
-                "Optimisation results:\n"
-                f"> Minimisation success: {success}"
-            )
+            success = result["success"]
+            print(f"Optimisation results:\n> Minimisation success: {success}")
             if not success:
-                print(
-                    "  Reason\n"
-                    "  ------\n"
-                    + result['message'] + "\n"
-                    "  ------"
-                )
+                print("  Reason\n  ------\n" + result["message"] + "\n  ------")
             print(
                 f"> Lambda optimized: {l_opt}\n"
                 f"> Iterations performed: {result['nit']}\n"
@@ -1386,7 +1429,7 @@ class DictionarySpams:
         --------
         clawdia.dictionaries.load : Restore the saved dictionary.
         """
-        save_state(file, vars(self), dictionary_type='DictionarySpams')
+        save_state(file, vars(self), dictionary_type="DictionarySpams")
 
     def copy(self) -> Self:
         """Create an independent copy of the dictionary.
@@ -1397,7 +1440,7 @@ class DictionarySpams:
             Deep copy of the dictionary and its training state.
         """
         return deepcopy(self)
-    
+
     def reset(self) -> None:
         """Restore the initial atoms and clear the training state.
 
@@ -1411,7 +1454,7 @@ class DictionarySpams:
         """
         if self.dict_init is None:
             raise RuntimeError("the initial dictionary is not available")
-        
+
         self.components = self.dict_init
         self.model = None
         self.trained = False
@@ -1427,31 +1470,37 @@ class DictionarySpams:
                 raise TypeError(
                     f"'{type(self.dict_init).__name__}' is not a valid 'dict_init'"
                 )
-            
+
             if not self.dict_init.flags.c_contiguous:
                 raise ValueError("'dict_init' must be a C-contiguous array")
-            
-            if (self.dict_init.shape[1] >= self.dict_init.shape[0]
-                    and not ignore_completeness):
-                raise ValueError("the dictionary must be overcomplete (d_size > a_length)")
-        
+
+            if (
+                self.dict_init.shape[1] >= self.dict_init.shape[0]
+                and not ignore_completeness
+            ):
+                raise ValueError(
+                    "the dictionary must be overcomplete (d_size > a_length)"
+                )
+
         # Signal pool from where to extract the initial dictionary.
         elif signal_pool is not None:
             if not isinstance(signal_pool, np.ndarray):
                 raise TypeError(
                     f"'{type(signal_pool).__name__}' is not a valid 'signal_pool'"
                 )
-            
+
             if not signal_pool.flags.c_contiguous:
                 raise ValueError("'signal_pool' must be a C-contiguous array")
-            
+
             if self.a_length is None or self.d_size is None:
                 raise TypeError(
                     "'a_length' and 'd_size' must be explicitly provided along 'signal_pool'"
                 )
-            
+
             if (self.a_length >= self.d_size) and not ignore_completeness:
-                raise ValueError("the dictionary must be overcomplete (d_size > a_length)")
-        
+                raise ValueError(
+                    "the dictionary must be overcomplete (d_size > a_length)"
+                )
+
         else:
             raise ValueError("either 'dict_init' or 'signal_pool' must be provided")

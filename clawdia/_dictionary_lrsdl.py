@@ -17,8 +17,8 @@ from ._dictionary_io import save_state
 
 def _discard_unused_lrsdl_settings(state: dict[str, Any]) -> None:
     """Drop unused settings added by Dictol or stored in older archives."""
-    state.pop('updateX_iters', None)
-    state.pop('updateD_iters', None)
+    state.pop("updateX_iters", None)
+    state.pop("updateD_iters", None)
 
 
 class DictionaryLRSDL(dictol.LRSDL.LRSDL):
@@ -96,6 +96,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
            Processing, 26(11), 5160–5175.
            https://doi.org/10.1109/TIP.2017.2729885
     """
+
     def __init__(
         self,
         *,
@@ -109,7 +110,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         _discard_unused_lrsdl_settings(vars(self))
         self.t_train: float | None = None
         self.training_loss: float | None = None
-    
+
     def __str__(self) -> str:
         params = [
             f"lambd={self.lambd}",
@@ -120,7 +121,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         ]
         params_str = ", ".join(params)
         state = []
-        
+
         # Training time
         if self.t_train is not None:
             state.append(f"Training time: {self.t_train:.2f} sec")
@@ -128,24 +129,28 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             state.append("Not trained")
         if self.training_loss is not None:
             state.append(f"Training loss: {self.training_loss:.6g}")
-        
+
         # Dictionary and coefficients
         state_attrs = [
-            ('D', 'D'),
-            ('D0', 'D0'),
-            ('X', 'X'),
-            ('X0', 'X0'),
-            ('Y', 'Y'),
-            ('Y_range', 'Y_range'),
-            ('D_range', 'D_range')
+            ("D", "D"),
+            ("D0", "D0"),
+            ("X", "X"),
+            ("X0", "X0"),
+            ("Y", "Y"),
+            ("Y_range", "Y_range"),
+            ("D_range", "D_range"),
         ]
         for attr_name, display_name in state_attrs:
-            if self.t_train is not None and self.Y is None and attr_name in ('X', 'X0', 'Y'):
+            if (
+                self.t_train is not None
+                and self.Y is None
+                and attr_name in ("X", "X0", "Y")
+            ):
                 continue
             attr = getattr(self, attr_name, None)
             if attr is not None:
                 if isinstance(attr, np.ndarray):
-                    if attr_name in ('Y_range', 'D_range'):
+                    if attr_name in ("Y_range", "D_range"):
                         state.append(f"{display_name}: {attr}")
                     else:
                         state.append(f"{display_name}: shape={attr.shape}")
@@ -155,9 +160,9 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
                     state.append(f"{display_name}: {attr}")
             else:
                 state.append(f"{display_name}: Not initialised")
-        
+
         state_str = "\n  ".join(state)
-        
+
         return f"DictionaryLRSDL({params_str})\n  {state_str}"
 
     def train(
@@ -239,14 +244,12 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         if not isinstance(y_true, np.ndarray):
             raise TypeError("'y_true' must be a numpy array.")
         if y_true.ndim != 1 or len(y_true) != len(X):
-            raise ValueError(
-                "'y_true' must be a 1d-array with one label per sample"
-            )
+            raise ValueError("'y_true' must be a 1d-array with one label per sample")
         if len(y_true) == 0:
             raise ValueError("'X' and 'y_true' must not be empty")
         if not np.issubdtype(y_true.dtype, np.integer):
             raise TypeError("'y_true' labels must be integers")
-        
+
         if X.shape[1] < l_atoms:
             raise ValueError("X must have at least 'l_atoms' features.")
 
@@ -272,12 +275,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
                 "No windows can be extracted with the given 'l_atoms' and 'step'."
             )
         y_windowed = np.repeat(y_true, n_wps).reshape(n_x, n_wps)
-        
+
         # Split X -> X_windowed:
         X_windowed = np.empty((n_x, n_wps, l_atoms), dtype=float)
         for ix in range(n_x):
             X_windowed[ix] = lib.extract_patches(X[ix], patch_size=l_atoms, step=step)
-
 
         # Filter windows: Discard those which their L2-norm is lower than the
         # specified by the relative threshold:
@@ -304,7 +306,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             i_class = int(np.argmin(per_class_counts) + 1)
             raise ValueError(
                 "insufficient effective training windows after patching/thresholding: "
-                f"class {i_class} has {per_class_counts[i_class-1]} < k={self.k}. "
+                f"class {i_class} has {per_class_counts[i_class - 1]} < k={self.k}. "
                 "Consider lowering 'threshold', using a smaller 'step' (more overlap), "
                 "or providing more training data."
             )
@@ -325,13 +327,16 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             self.training_loss = None
             tic = time.perf_counter()
             super().fit(
-                X_filtered.T, y_filtered, iterations=iterations,
-                verbose=verbose, show_after=show_after
+                X_filtered.T,
+                y_filtered,
+                iterations=iterations,
+                verbose=verbose,
+                show_after=show_after,
             )
             tac = time.perf_counter()
         finally:
             np.random.set_state(random_state)
-        
+
         self.t_train = tac - tic
         self.training_loss = self.loss()
         if not retain_training_data:
@@ -364,9 +369,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             or (self.k0 and (self.D0 is None or self.X0 is None))
         ):
             if self.training_loss is None:
-                raise RuntimeError("No training data or stored training loss available.")
+                raise RuntimeError(
+                    "No training data or stored training loss available."
+                )
             return self.training_loss
-        
+
         expected_shape = (self.D.shape[0], self.X.shape[1])
         if self.Y.shape != expected_shape and self.Y.T.shape == expected_shape:
             # Some legacy archives store windows as rows. Give Dictol a
@@ -415,7 +422,9 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         if self.k0 > 0:
             shared_atoms = self.D0
             if shared_atoms is None:
-                raise RuntimeError("The trained dictionary is missing its shared atoms.")
+                raise RuntimeError(
+                    "The trained dictionary is missing its shared atoms."
+                )
 
         N = Y.shape[1]
         E = np.zeros((self.num_classes, N))
@@ -427,10 +436,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             lasso.fit(Y)
             Xc = lasso.solve()
             residual_matrix = Y - np.dot(Dc, Xc)
-            E[c, :] = (0.5 * np.sum(residual_matrix*residual_matrix, axis=0)
-                       + self.lambd * np.sum(np.abs(Xc), axis=0))
+            E[c, :] = 0.5 * np.sum(
+                residual_matrix * residual_matrix, axis=0
+            ) + self.lambd * np.sum(np.abs(Xc), axis=0)
         pred = np.argmin(E, axis=0) + 1
-        
+
         return (pred, E) if loss_mat else pred
 
     @overload
@@ -518,9 +528,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
             raise ValueError("'X' must be a 2d-array")
         if self.D is None:
             raise RuntimeError("the dictionary must be trained before prediction")
-        if isinstance(offset, (bool, np.bool_)) or not isinstance(
-            offset, (int, np.integer)
-        ) or offset < 0:
+        if (
+            isinstance(offset, (bool, np.bool_))
+            or not isinstance(offset, (int, np.integer))
+            or offset < 0
+        ):
             raise ValueError("'offset' must be a non-negative integer")
 
         # Cut signals to dico's length and discard the rest:
@@ -566,4 +578,4 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         --------
         clawdia.dictionaries.load : Restore the saved dictionary.
         """
-        save_state(file, vars(self), dictionary_type='DictionaryLRSDL')
+        save_state(file, vars(self), dictionary_type="DictionaryLRSDL")

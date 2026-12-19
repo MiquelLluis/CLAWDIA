@@ -50,6 +50,7 @@ class Pipeline:
         If the classifier has no learned atoms or the denoising atoms are
         longer than the classification atoms.
     """
+
     def __init__(
         self,
         *,

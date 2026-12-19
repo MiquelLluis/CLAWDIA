@@ -8,7 +8,7 @@ import scipy as sp
 from numpy.typing import ArrayLike, NDArray
 
 _WindowSpec: TypeAlias = str | tuple | float
-_DEFAULT_OVERLAP_WINDOW = ('tukey', 0.5)
+_DEFAULT_OVERLAP_WINDOW = ("tukey", 0.5)
 
 
 def mse(x: NDArray, y: NDArray) -> float:
@@ -28,7 +28,7 @@ def mse(x: NDArray, y: NDArray) -> float:
     --------
     medse : Compute the median squared error.
     """
-    return float(np.mean((x-y)**2))
+    return float(np.mean((x - y) ** 2))
 
 
 def medse(x: NDArray, y: NDArray) -> float:
@@ -48,7 +48,7 @@ def medse(x: NDArray, y: NDArray) -> float:
     --------
     mse : Compute the mean squared error.
     """
-    return float(np.median((x-y)**2))
+    return float(np.median((x - y) ** 2))
 
 
 def ssim(x: NDArray, y: NDArray) -> float:
@@ -84,7 +84,7 @@ def ssim(x: NDArray, y: NDArray) -> float:
     gravitational waveforms an SSIM at or near zero. To identify a signal when
     its arrival time and global phase are unknown, use :func:`match`, which
     maximises the normalised correlation over both shifts.
-    
+
     This implementation computes the statistics over the entire signals. The
     original image-based formulation evaluates similarity over local windows
     [1]_.
@@ -113,14 +113,15 @@ def ssim(x: NDArray, y: NDArray) -> float:
     sy2 = cov_mat[1, 1]
     sxy = cov_mat[0, 1]
     l_ = 1
-    c1 = (0.01*l_) ** 2
-    c2 = (0.03*l_) ** 2
+    c1 = (0.01 * l_) ** 2
+    c2 = (0.03 * l_) ** 2
 
     res = float(
-        (2 * mux * muy + c1) * (2 * sxy + c2)
+        (2 * mux * muy + c1)
+        * (2 * sxy + c2)
         / ((mux**2 + muy**2 + c1) * (sx2 + sy2 + c2))
     )
-    
+
     return res
 
 
@@ -228,7 +229,7 @@ def _prepare_psd_band(
     ):
         raise ValueError("PSD frequencies and values must be finite and non-negative")
 
-    start = max(start, int(np.searchsorted(ff, frequencies[0], side='left')))
+    start = max(start, int(np.searchsorted(ff, frequencies[0], side="left")))
     # PyCBC truncates the upper cutoff to an exclusive bin index.
     stop = min(stop, int(frequencies[-1] / ff[1]))
     band = slice(start, stop)
@@ -237,7 +238,9 @@ def _prepare_psd_band(
 
     psd_band = np.interp(ff[band], frequencies, power)
     if not np.all(np.isfinite(psd_band)) or np.any(psd_band <= 0):
-        raise ValueError("PSD must be finite and strictly positive at the included FFT bins")
+        raise ValueError(
+            "PSD must be finite and strictly positive at the included FFT bins"
+        )
     return band, psd_band
 
 
@@ -247,7 +250,7 @@ def inner_product_weighted(
     *,
     at: float,
     psd: NDArray | None = None,
-    window: _WindowSpec | ArrayLike = 'hann',
+    window: _WindowSpec | ArrayLike = "hann",
 ) -> float:
     """Compute a noise-weighted inner product between two signals.
 
@@ -297,9 +300,7 @@ def inner_product_weighted(
     .. [1] Badger et al. (2022), Eq. 12.
            https://doi.org/10.48550/arXiv.2210.06194
     """
-    inner = _prepare_inner_product(
-        y, at=at, psd=psd, window=window, normalise=False
-    )
+    inner = _prepare_inner_product(y, at=at, psd=psd, window=window, normalise=False)
     return inner(x)
 
 
@@ -346,7 +347,7 @@ def _prepare_inner_product(
     hy = spectrum(y_array) if band.stop > band.start else None
     yy = None
     if normalise and hy is not None:
-        with np.errstate(divide='ignore', invalid='ignore'):
+        with np.errstate(divide="ignore", invalid="ignore"):
             yy = inner(hy, hy)
 
     def evaluate(x: ArrayLike) -> float:
@@ -363,7 +364,7 @@ def _prepare_inner_product(
             return inner(hx, hy)
         if hx is hy:
             return float(np.isfinite(yy) and yy > 0)
-        with np.errstate(divide='ignore', invalid='ignore'):
+        with np.errstate(divide="ignore", invalid="ignore"):
             return float(np.nan_to_num(inner(hx, hy) / np.sqrt(inner(hx, hx) * yy)))
 
     return evaluate
@@ -425,9 +426,7 @@ def overlap(
     The overlap is :math:`(x|y) / \sqrt{(x|x)(y|y)}`, using the frequency band
     and endpoint exclusions of :func:`inner_product_weighted`.
     """
-    compare = _prepare_inner_product(
-        y, at=at, psd=psd, window=window, normalise=True
-    )
+    compare = _prepare_inner_product(y, at=at, psd=psd, window=window, normalise=True)
     return compare(x)
 
 
@@ -496,7 +495,7 @@ def match(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: Literal[False] = False
+    return_lag: Literal[False] = False,
 ) -> float: ...
 
 
@@ -508,7 +507,7 @@ def match(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: Literal[True]
+    return_lag: Literal[True],
 ) -> tuple[float, tuple[int, float]]: ...
 
 
@@ -520,7 +519,7 @@ def match(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: bool
+    return_lag: bool,
 ) -> float | tuple[float, tuple[int, float]]: ...
 
 
@@ -530,8 +529,8 @@ def match(
     *,
     at: float = 1.0,
     psd: ArrayLike | None = None,
-    window: _WindowSpec | None = ('tukey', 0.5),
-    return_lag: bool = False
+    window: _WindowSpec | None = ("tukey", 0.5),
+    return_lag: bool = False,
 ) -> float | tuple[float, tuple[int, float]]:
     r"""Compute the cyclic match maximised over time and phase.
 
@@ -637,8 +636,8 @@ def match(
 
     # Compute the denominator: √(〈x|x〉 * 〈y|y〉), up to common factors.
     # The common 4*df factor cancels from correlation and both norms.
-    nx = np.sum(np.abs(Xb)**2 * W_band)  # ~ 〈x|x〉
-    ny = np.sum(np.abs(Yb)**2 * W_band)  # ~ 〈y|y〉
+    nx = np.sum(np.abs(Xb) ** 2 * W_band)  # ~ 〈x|x〉
+    ny = np.sum(np.abs(Yb) ** 2 * W_band)  # ~ 〈y|y〉
     if nx == 0.0 or ny == 0.0:
         return (0.0, (0, 0.0)) if return_lag else 0.0
     denominator = np.sqrt(nx) * np.sqrt(ny)
@@ -670,7 +669,7 @@ def imatch(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: Literal[False] = False
+    return_lag: Literal[False] = False,
 ) -> float: ...
 
 
@@ -682,7 +681,7 @@ def imatch(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: Literal[True]
+    return_lag: Literal[True],
 ) -> tuple[float, tuple[int, float]]: ...
 
 
@@ -694,7 +693,7 @@ def imatch(
     at: float = ...,
     psd: ArrayLike | None = ...,
     window: _WindowSpec | None = ...,
-    return_lag: bool
+    return_lag: bool,
 ) -> float | tuple[float, tuple[int, float]]: ...
 
 
@@ -704,8 +703,8 @@ def imatch(
     *,
     at: float = 1.0,
     psd: ArrayLike | None = None,
-    window: _WindowSpec | None = ('tukey', 0.5),
-    return_lag: bool = False
+    window: _WindowSpec | None = ("tukey", 0.5),
+    return_lag: bool = False,
 ) -> float | tuple[float, tuple[int, float]]:
     """Compute one minus the cyclic match.
 
@@ -735,7 +734,7 @@ def snr(
     *,
     psd: NDArray,
     at: float,
-    window: _WindowSpec | ArrayLike = ('tukey', 0.5),
+    window: _WindowSpec | ArrayLike = ("tukey", 0.5),
 ) -> float:
     """Compute the optimal signal-to-noise ratio of a windowed strain.
 
