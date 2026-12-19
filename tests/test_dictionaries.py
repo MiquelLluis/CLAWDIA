@@ -458,12 +458,10 @@ class TestLegacyLoad:
         assert model.D.shape == (15, 8)
         assert model.D0.shape == (15, 4)
 
-        # The loader restores this archive's training observations as rows.
-        # Y_range gives the first observation of each class in label order.
-        windows = model.Y
+        assert model.Y.shape == (15, 100)
         assert np.isfinite(model.loss())
-        assert model.Y is windows
-        samples = model.Y[model.Y_range[:-1]]
+        # Dictol stores windows in columns, while predict expects signals in rows.
+        samples = model.Y[:, model.Y_range[:-1]].T
         predictions, losses = model.predict(samples, with_losses=True)
         np.testing.assert_array_equal(predictions, [1, 2])
         assert losses.shape == predictions.shape

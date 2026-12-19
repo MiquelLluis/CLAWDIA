@@ -45,6 +45,30 @@ def _restore_legacy_spams_atoms(state: dict[str, Any]) -> None:
             state[key] = np.ascontiguousarray(atoms.T if transpose else atoms)
 
 
+def _restore_legacy_lrsdl_axes(state: dict[str, Any]) -> None:
+    """Undo transposes introduced by loading and re-saving a model in v0.5.
+    
+    Dictol stores atoms and windows in columns, with one coefficient row per
+    atom. The v0.5 loader transposed Fortran-contiguous matrices, which
+    includes both row and column vectors when there is a single shared atom.
+    """
+    n_atoms = state["D_range"][-1] if state.get("D_range") else None
+    n_windows = state["Y_range"][-1] if state.get("Y_range") else None
+    for key, axis, count in (
+        ("D", 1, n_atoms),
+        ("D0", 1, state["k0"]),
+        ("X", 0, n_atoms),
+        ("X0", 0, state["k0"]),
+        ("Y", 1, n_windows),
+    ):
+        matrix = state.get(key)
+        if not isinstance(matrix, np.ndarray) or matrix.ndim != 2:
+            continue
+        # Preserve the saved axes when the dimensions are ambiguous.
+        if matrix.shape[axis] != count and matrix.shape[1 - axis] == count:
+            state[key] = matrix.T
+
+
 def load(
     file: str | PathLike[str] | BinaryIO,
     *,
@@ -86,7 +110,8 @@ def load(
     memory order when the dimensions do not determine the orientation.
 
     For LRSDL dictionaries, restore any saved training matrices and the final
-    `training_loss`. Each missing attribute defaults to None.
+    `training_loss`. Each missing attribute defaults to None. For unversioned
+    archives, use the saved atom and window counts to recover Dictol's layout.
 
     .. warning::
 
@@ -111,6 +136,11 @@ def load(
         if dico_raw["k0"] == 0:
             # Older archives can contain Dictol's zero placeholder.
             dico_raw.pop("X0", None)
+        for key in ("D_range", "Y_range"):
+            if isinstance(dico_raw.get(key), np.ndarray):
+                dico_raw[key] = dico_raw[key].tolist()
+        if is_legacy:
+            _restore_legacy_lrsdl_axes(dico_raw)
         dico = DictionaryLRSDL(
             lambd=dico_raw.pop("lambd"),
             lambd2=dico_raw.pop("lambd2"),
@@ -132,12 +162,6 @@ def load(
 
     # Restore the state of the dictionary
     for key, value in dico_raw.items():
-        if isinstance(dico, DictionaryLRSDL) and isinstance(value, np.ndarray):
-            if is_legacy and value.ndim == 2 and value.flags.f_contiguous:
-                value = value.T
-            if key in {"D_range", "Y_range"}:
-                value = value.tolist()
-
         setattr(dico, key, value)
 
     return dico
