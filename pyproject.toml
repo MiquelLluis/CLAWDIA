@@ -29,9 +29,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-docs = [
+dev = [
     "numpydoc>=1.11",
     "pydata-sphinx-theme>=0.19",
+    "pyright[nodejs]",
     "sphinx>=8.1"
 ]
 test = [
