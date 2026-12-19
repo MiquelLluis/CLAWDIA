@@ -324,6 +324,58 @@ class TestRoundTrip:
 
 
 class TestLegacyLoad:
+    @pytest.mark.parametrize(
+        "shape, column_atoms, order",
+        [
+            pytest.param((1, 3), False, "C", id="single-row"),
+            pytest.param((1, 3), True, "F", id="single-column"),
+            pytest.param((4, 3), False, "C", id="rows"),
+            pytest.param((4, 3), True, "F", id="columns"),
+            pytest.param((4, 3), False, "F", id="rows-in-fortran-order"),
+            pytest.param((4, 3), True, "C", id="columns-in-c-order"),
+        ],
+    )
+    def test_spams_uses_saved_atom_dimensions(
+        self, tmp_path, shape, column_atoms, order
+    ):
+        """Saved dimensions take precedence over ambiguous or misleading array flags."""
+        atoms = np.arange(np.prod(shape), dtype=float).reshape(shape)
+        components = atoms + 1
+        length_key = "p_size" if column_atoms else "a_length"
+        destination = tmp_path / "legacy-spams.npz"
+        np.savez(
+            destination,
+            dict_init=np.array(atoms.T if column_atoms else atoms, order=order),
+            components=np.array(components.T if column_atoms else components, order=order),
+            d_size=shape[0],
+            **{length_key: shape[1]},
+        )
+
+        restored = dictionaries.load(destination)
+
+        _assert_state_value_equal(atoms, restored.dict_init)
+        _assert_state_value_equal(components, restored.components)
+        assert (restored.d_size, restored.a_length) == shape
+        assert restored.modeD_traindl == 0
+
+    def test_spams_square_atoms_follow_initial_layout(self, tmp_path):
+        """For square matrices, only the initial layout reveals column atoms."""
+        atoms = np.array([[1.0, 0.0], [0.6, 0.8]])
+        components = np.array([[0.8, 0.6], [0.0, 1.0]])
+        destination = tmp_path / "square-spams.npz"
+        np.savez(
+            destination,
+            dict_init=atoms.T,
+            components=components.T.copy(),
+            d_size=2,
+            p_size=2,
+        )
+
+        restored = dictionaries.load(destination)
+
+        _assert_state_value_equal(atoms, restored.dict_init)
+        _assert_state_value_equal(components, restored.components)
+
     def test_loads_untagged_version_2(self, tmp_path, spams_model):
         destination = tmp_path / "untagged.npz"
         state = {k: v for k, v in vars(spams_model).items() if v is not None}

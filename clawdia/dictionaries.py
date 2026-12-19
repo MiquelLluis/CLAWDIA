@@ -13,7 +13,7 @@ losses across classes.
 """
 
 from os import PathLike
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import numpy as np
 
@@ -22,6 +22,27 @@ from ._dictionary_lrsdl import DictionaryLRSDL, _discard_unused_lrsdl_settings
 from ._dictionary_spams import DictionarySpams
 
 __all__ = ["DictionaryLRSDL", "DictionarySpams", "load", "save"]
+
+
+def _restore_legacy_spams_atoms(state: dict[str, Any]) -> None:
+    """Restore row-oriented atoms in an unversioned SPAMS archive."""
+    initial = state["dict_init"]
+    # Before v0.4, each column held one atom of length p_size. Since v0.4, each
+    # row holds one atom of length a_length. In both formats, d_size counts the
+    # atoms. Use the saved atom count and length to decide which axis holds the
+    # samples.
+    row_shape = (state.get("d_size"), state.get("a_length", state.get("p_size")))
+    column_shape = row_shape[::-1]
+    if row_shape != column_shape and initial.shape in (row_shape, column_shape):
+        transpose = initial.shape == column_shape
+    else:
+        # Square matrices and archives without dimensions need a layout hint.
+        transpose = initial.flags.f_contiguous and not initial.flags.c_contiguous
+
+    for key in ("dict_init", "components"):
+        if key in state:
+            atoms = state[key]
+            state[key] = np.ascontiguousarray(atoms.T if transpose else atoms)
 
 
 def load(
@@ -60,6 +81,10 @@ def load(
     For older archives without an explicit dictionary type, including those
     from before version 0.4, infer it from the stored attributes.
 
+    For unversioned SPAMS archives, use the saved dictionary size and atom
+    length to restore atoms as rows. Fall back to the initial dictionary's
+    memory order when the dimensions do not determine the orientation.
+
     For LRSDL dictionaries, restore any saved training matrices and the final
     `training_loss`. Each missing attribute defaults to None.
 
@@ -95,36 +120,23 @@ def load(
         )
 
     elif dictionary_type == "DictionarySpams":
-        dict_init = dico_raw.pop("dict_init")
-
-        # For backwards compatibility with versions previous to v0.4,
-        # transpose it from Fortran to C order.
-        if is_legacy and dict_init.flags.f_contiguous:
-            dict_init = dict_init.T
+        if is_legacy:
+            _restore_legacy_spams_atoms(dico_raw)
 
         # A saved dictionary can have been initialised with ignore_completeness=True.
-        dico = DictionarySpams(dict_init=dict_init, ignore_completeness=True)
+        dico = DictionarySpams(
+            dict_init=dico_raw.pop("dict_init"), ignore_completeness=True
+        )
     else:
         raise ValueError(f"Unknown dictionary type {dictionary_type!r}.")
 
     # Restore the state of the dictionary
     for key, value in dico_raw.items():
-        # For backwards compatibility with versions previous to v0.4,
-        # transpose all dictionary components from Fortran to C order.
-        if (
-            is_legacy
-            and isinstance(value, np.ndarray)
-            and value.ndim == 2
-            and value.flags.f_contiguous
-        ):
-            value = value.T
-
-        if (
-            isinstance(dico, DictionaryLRSDL)
-            and key in {"D_range", "Y_range"}
-            and isinstance(value, np.ndarray)
-        ):
-            value = value.tolist()
+        if isinstance(dico, DictionaryLRSDL) and isinstance(value, np.ndarray):
+            if is_legacy and value.ndim == 2 and value.flags.f_contiguous:
+                value = value.T
+            if key in {"D_range", "Y_range"}:
+                value = value.tolist()
 
         setattr(dico, key, value)
 
