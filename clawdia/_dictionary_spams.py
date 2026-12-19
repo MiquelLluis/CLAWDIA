@@ -718,7 +718,7 @@ class DictionarySpams:
             If True (default), L2-normalise patches before sparse coding and
             restore their scale before reassembling each signal.
         verbose : bool, optional
-            If True (default), display a progress bar for full minibatches.
+            If True (default), display a progress bar for all minibatches.
         **kwargs
             Extra arguments passed to ``spams.lasso``. The flag
             `return_reg_path` is ignored.
@@ -754,32 +754,19 @@ class DictionarySpams:
             bytes_per_signal = patches_per_signal * int(self.a_length) * signals.itemsize
             signals_in_budget = _RECONSTRUCTION_PATCH_TARGET_BYTES // bytes_per_signal
             batchsize = min(n_signals, max(1, signals_in_budget))
+        elif batchsize <= 0:
+            raise ValueError("'batchsize' must be positive")
 
-        n_minibatch = n_signals // batchsize
         out = np.empty_like(signals)
-        loop = range(n_minibatch)
+        loop = range(0, n_signals, batchsize)
         if verbose:
             loop = tqdm(loop)
-        
-        for ibatch in loop:
-            i0 = ibatch * batchsize
+
+        for i0 in loop:
             i1 = i0 + batchsize
             minibatch = signals[i0:i1]
             out[i0:i1] = self._reconstruct_batch(
                 minibatch, sc_lambda=sc_lambda, step=step, normed_windows=normed_windows, **kwargs
-            )
-        if n_minibatch == 0:
-            # In case there was no point in using a minibatch:
-            i1 = 0
-
-        # If 'n_signals' was not divisible by 'batchsize' reconstruct the
-        # remaining signals:
-        if i1 < n_signals:
-            i0 = i1
-            minibatch = signals[i0:]
-            out[i0:] = self._reconstruct_batch(
-                minibatch, sc_lambda=sc_lambda, step=step,
-                normed_windows=normed_windows, **kwargs
             )
 
         if normed and out.any():
