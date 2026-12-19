@@ -6,8 +6,8 @@ from os import PathLike
 from typing import Any, BinaryIO, Literal, overload
 
 import dictol.LRSDL
-import dictol.utils
 import dictol.optimize
+import dictol.utils
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 

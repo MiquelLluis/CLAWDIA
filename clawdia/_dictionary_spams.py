@@ -5,7 +5,16 @@ import warnings
 from collections.abc import Callable
 from copy import deepcopy
 from os import PathLike
-from typing import TYPE_CHECKING, Any, BinaryIO, cast, Literal, Self, TypeAlias, overload
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    BinaryIO,
+    Literal,
+    Self,
+    TypeAlias,
+    cast,
+    overload,
+)
 
 import numpy as np
 import scipy.optimize
