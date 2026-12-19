@@ -372,8 +372,14 @@ class DictionarySpams:
                 self.t_train = tac - tic
 
     def _reconstruct_single(
-        self, signal: NDArray, sc_lambda: float, *, step: int = 1, **kwargs_lasso: Any
-    ) -> tuple[NDArray, csc_matrix]:
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = 1,
+        return_reg_path: bool = False,
+        **kwargs_lasso: Any,
+    ) -> tuple[NDArray, csc_matrix, NDArray | None]:
         # TODO: Add kwarg option to disable the patch normalisation.
         # This might be usefull for tasks such detection or when a heavy
         # discrimination is needed.
@@ -387,18 +393,24 @@ class DictionarySpams:
             return_norm_coefs=True,
             allow_padding=True
         )
-        code = spams.lasso(
+        result = spams.lasso(
             patches.T,            # SPAMS works with Fortran order.
             D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
+            return_reg_path=return_reg_path,
             **kwargs_lasso
         )
+        if isinstance(result, tuple):
+            code, path = result
+        else:
+            code, path = result, None
+
         patches = ((self.components.T @ code) * norms).T
 
         signal_rec = lib.merge_patches(patches, step=step)[:signal.size]
 
-        return signal_rec, code
+        return signal_rec, code, path
 
     @overload
     def reconstruct(
