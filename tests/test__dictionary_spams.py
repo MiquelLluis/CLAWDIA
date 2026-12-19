@@ -187,6 +187,35 @@ def test_signal_pool_initialisation_selects_allowed_atoms_reproducibly(
     )
 
 
+@pytest.mark.parametrize(
+    "trained, n_iter",
+    [
+        pytest.param(False, 2, id="first-training"),
+        pytest.param(False, -1, id="first-timed-training"),
+        pytest.param(True, 2, id="trained-atoms-without-training-state"),
+    ],
+)
+def test_warm_start_requires_previous_training(trained, n_iter):
+    """Reject an invalid continuation before SPAMS can change the dictionary."""
+    model = DictionarySpams(
+        dict_init=np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]]),
+        lambda1=0.2,
+        n_iter=n_iter,
+        trained=trained,
+    )
+    patches = np.array([[1.0, 0.0], [0.0, 1.0]])
+    before = model.copy()
+
+    with (
+        patch("spams.trainDL") as train_dl,
+        pytest.raises(ValueError, match="warm_start"),
+    ):
+        model.train(patches, warm_start=True)
+
+    train_dl.assert_not_called()
+    np.testing.assert_equal(vars(model), vars(before))
+
+
 @pytest.mark.integration
 def test_training_improves_held_out_reconstruction(minimal_dictionary):
     """Check that training improves reconstruction on patches kept out of training.

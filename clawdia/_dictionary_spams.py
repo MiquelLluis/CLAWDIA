@@ -303,8 +303,8 @@ class DictionarySpams:
             A negative value specifies a duration in seconds, for example
             ``-5`` for five seconds.
         warm_start : bool, optional
-            If True, continue training from the current state. The default
-            is False.
+            If True, continue a previous training run. Leave this False
+            for the first call and after `reset`.
         verbose : bool, optional
             If True, enable SPAMS training output.
         threads : int, optional
@@ -316,8 +316,9 @@ class DictionarySpams:
         Raises
         ------
         ValueError
-            If a trained dictionary is used without a warm start or if
-            `lambda1` changes during a warm start.
+            If a trained dictionary is used without a warm start, or a
+            warm start lacks the previous SPAMS state or training counters
+            or changes `lambda1`.
         TypeError
             If `lambda1` or `n_iter` is missing both here and on the dictionary.
 
@@ -325,6 +326,16 @@ class DictionarySpams:
         --------
         clawdia.lib.extract_patches : Generate training patches.
         """
+        if warm_start and (
+            not self.trained
+            or self.model is None
+            or self.n_iter is None
+            or self.t_train is None
+        ):
+            raise ValueError(
+                "warm_start=True requires a trained dictionary with saved SPAMS "
+                "state, iteration count and training time"
+            )
         if self.trained:
             if not warm_start:
                 raise ValueError("the dictionary has already been trained")
