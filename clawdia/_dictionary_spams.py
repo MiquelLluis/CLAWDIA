@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Callable
 from copy import deepcopy
 from os import PathLike
-from typing import TYPE_CHECKING, Any, BinaryIO, Literal, Self, overload
+from typing import TYPE_CHECKING, Any, BinaryIO, Literal, Self, TypeAlias, overload
 
 import numpy as np
 import scipy.optimize
@@ -16,6 +16,13 @@ from tqdm import tqdm
 
 from . import estimators, lib
 from ._dictionary_io import save_state
+
+_Reconstruction: TypeAlias = (
+    NDArray
+    | tuple[NDArray, csc_matrix]
+    | tuple[NDArray, NDArray]
+    | tuple[NDArray, csc_matrix, NDArray]
+)
 
 _RECONSTRUCTION_PATCH_TARGET_BYTES = 16 * 1024**2
 """Memory target for one dense reconstruction patch array.
@@ -421,6 +428,7 @@ class DictionarySpams:
         step: int = ...,
         normed: bool = ...,
         with_code: Literal[False] = False,
+        return_reg_path: Literal[False] = False,
         **kwargs: Any,
     ) -> NDArray: ...
 
@@ -433,6 +441,7 @@ class DictionarySpams:
         step: int = ...,
         normed: bool = ...,
         with_code: Literal[True],
+        return_reg_path: Literal[False] = False,
         **kwargs: Any,
     ) -> tuple[NDArray, csc_matrix]: ...
 
@@ -444,9 +453,36 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
-        with_code: bool,
+        with_code: Literal[False] = False,
+        return_reg_path: Literal[True],
         **kwargs: Any,
-    ) -> NDArray | tuple[NDArray, csc_matrix]: ...
+    ) -> tuple[NDArray, NDArray]: ...
+
+    @overload
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = ...,
+        normed: bool = ...,
+        with_code: Literal[True],
+        return_reg_path: Literal[True],
+        **kwargs: Any,
+    ) -> tuple[NDArray, csc_matrix, NDArray]: ...
+
+    @overload
+    def reconstruct(
+        self,
+        signal: NDArray,
+        sc_lambda: float,
+        *,
+        step: int = ...,
+        normed: bool = ...,
+        with_code: bool = ...,
+        return_reg_path: bool = ...,
+        **kwargs: Any,
+    ) -> _Reconstruction: ...
 
     def reconstruct(
         self,
@@ -456,8 +492,9 @@ class DictionarySpams:
         step: int = 1,
         normed: bool = True,
         with_code: bool = False,
+        return_reg_path: bool = False,
         **kwargs: Any,
-    ) -> NDArray | tuple[NDArray, csc_matrix]:
+    ) -> _Reconstruction:
         """Reconstruct a signal as a sparse combination of dictionary atoms.
 
         Parameters
@@ -474,6 +511,9 @@ class DictionarySpams:
             is also applied to the reconstruction coefficients.
         with_code : bool, optional
             If True, also return the sparse coding coefficients.
+        return_reg_path : bool, optional
+            If True, append the LASSO regularisation path for the first patch.
+            The default is False.
         **kwargs
             Extra arguments passed to ``spams.lasso``.
 
@@ -484,21 +524,39 @@ class DictionarySpams:
         code : scipy.sparse.csc_matrix of shape (d_size, n_patches)
             Sparse coefficients, with one row per atom and one column per
             patch. Returned only when `with_code` is True.
+        path : ndarray of shape (d_size, max_length_path)
+            Raw regularisation path returned by ``spams.lasso`` for the first
+            L2-normalised patch only. Each row corresponds to an atom and
+            successive columns contain the coefficient vectors along the path.
+            Returned last when `return_reg_path` is True. The `normed` option
+            does not rescale this array.
 
         See Also
         --------
         reconstruct_minibatch : Reconstruct multiple signals in minibatches.
+
+        Notes
+        -----
+        A signal of at most `a_length` samples fits in one patch. Shorter
+        signals are zero-padded on the right. For longer signals, all patches
+        are coded in one call to ``spams.lasso``. The reconstruction and
+        `code` cover all patches, but `path` describes only the first patch.
+        This limitation is intrinsic to `spams.lasso()`.
         """
         if not isinstance(signal, np.ndarray):
             raise TypeError("'signal' must be a numpy array")
 
-        signal_rec, code = self._reconstruct_single(signal, sc_lambda, step=step, **kwargs)
+        signal_rec, code, path = self._reconstruct_single(
+            signal, sc_lambda, step=step, return_reg_path=return_reg_path, **kwargs
+        )
 
         if normed and signal_rec.any():
             norm = np.max(np.abs(signal_rec))
             signal_rec /= norm
             code /= norm
 
+        if path is not None:
+            return (signal_rec, code, path) if with_code else (signal_rec, path)
         return (signal_rec, code) if with_code else signal_rec
 
     def _reconstruct_batch(
