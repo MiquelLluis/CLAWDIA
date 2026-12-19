@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Callable
 from copy import deepcopy
 from os import PathLike
-from typing import TYPE_CHECKING, Any, BinaryIO, Literal, Self, TypeAlias, overload
+from typing import TYPE_CHECKING, Any, BinaryIO, cast, Literal, Self, TypeAlias, overload
 
 import numpy as np
 import scipy.optimize
@@ -1312,7 +1312,12 @@ class DictionarySpams:
             else:
                 kwargs_minimize['options'] = {'disp': 3}
 
-        result = scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize)
+        # Current tested version of SciPy (1.17.1) lacks type annotations for
+        # `minimize_scalar()`.
+        result = cast(
+            scipy.optimize.OptimizeResult,
+            scipy.optimize.minimize_scalar(cost_function, **kwargs_minimize)
+        )
         l_opt = 10 ** result['x']
         if best_evaluation is not None and best_evaluation[0] == result['x']:
             _, loss, rec_optimised = best_evaluation
