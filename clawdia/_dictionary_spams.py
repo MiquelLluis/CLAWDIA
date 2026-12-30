@@ -411,19 +411,17 @@ class DictionarySpams:
         sc_lambda: float,
         *,
         step: int = 1,
+        normed_windows: bool = True,
         return_reg_path: bool = False,
         **kwargs_lasso: Any,
     ) -> tuple[NDArray, csc_matrix, NDArray | None]:
-        # TODO: Add kwarg option to disable the patch normalisation.
-        # This might be usefull for tasks such detection or when a heavy
-        # discrimination is needed.
         if TYPE_CHECKING:
             assert self.a_length is not None
         patches, norms = lib.extract_patches(
             signal,
             patch_size=self.a_length,
             step=step,
-            l2_normed=True,
+            l2_normed=normed_windows,
             return_norm_coefs=True,
             allow_padding=True,
         )
@@ -440,7 +438,9 @@ class DictionarySpams:
         else:
             code, path = result, None
 
-        patches = ((self.components.T @ code) * norms).T
+        patches = (self.components.T @ code).T
+        if normed_windows:
+            patches = patches * norms[:, None]
 
         signal_rec = lib.merge_patches(patches, step=step)[: signal.size]
 
@@ -454,6 +454,7 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         with_code: Literal[False] = False,
         return_reg_path: Literal[False] = False,
         **kwargs: Any,
@@ -467,6 +468,7 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         with_code: Literal[True],
         return_reg_path: Literal[False] = False,
         **kwargs: Any,
@@ -480,6 +482,7 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         with_code: Literal[False] = False,
         return_reg_path: Literal[True],
         **kwargs: Any,
@@ -493,6 +496,7 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         with_code: Literal[True],
         return_reg_path: Literal[True],
         **kwargs: Any,
@@ -506,6 +510,7 @@ class DictionarySpams:
         *,
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         with_code: bool = ...,
         return_reg_path: bool = ...,
         **kwargs: Any,
@@ -518,6 +523,7 @@ class DictionarySpams:
         *,
         step: int = 1,
         normed: bool = True,
+        normed_windows: bool = True,
         with_code: bool = False,
         return_reg_path: bool = False,
         **kwargs: Any,
@@ -536,6 +542,9 @@ class DictionarySpams:
             If True (default), normalise the reconstruction to the peak
             absolute amplitude of the reconstruction. The normalisation factor
             is also applied to the reconstruction coefficients.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling the signal.
         with_code : bool, optional
             If True, also return the sparse coding coefficients.
         return_reg_path : bool, optional
@@ -553,7 +562,8 @@ class DictionarySpams:
             patch. Returned only when `with_code` is True.
         path : ndarray of shape (d_size, max_length_path)
             Raw regularisation path returned by ``spams.lasso`` for the first
-            L2-normalised patch only. Each row corresponds to an atom and
+            patch, L2-normalised if `normed_windows` is True. Each row
+            corresponds to an atom and
             successive columns contain the coefficient vectors along the path.
             Returned last when `return_reg_path` is True. The `normed` option
             does not rescale this array.
@@ -574,7 +584,12 @@ class DictionarySpams:
             raise TypeError("'signal' must be a numpy array")
 
         signal_rec, code, path = self._reconstruct_single(
-            signal, sc_lambda, step=step, return_reg_path=return_reg_path, **kwargs
+            signal,
+            sc_lambda,
+            step=step,
+            normed_windows=normed_windows,
+            return_reg_path=return_reg_path,
+            **kwargs,
         )
 
         if normed and signal_rec.any():
@@ -636,6 +651,7 @@ class DictionarySpams:
         out: NDArray | None = None,
         step: int = 1,
         normed: bool = True,
+        normed_windows: bool = True,
         **kwargs: Any,
     ) -> NDArray:
         """Reconstruct a batch of signals in a single sparse-coding call.
@@ -658,10 +674,12 @@ class DictionarySpams:
         normed : bool, optional
             If True (default), normalise each nonzero reconstruction by its
             peak absolute amplitude.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling the signal.
         **kwargs
-            Extra arguments passed to ``spams.lasso``. Also accepts
-            `normed_windows` to control patch normalisation, as in
-            `reconstruct_minibatch`. The flag `return_reg_path` is ignored.
+            Extra arguments passed to ``spams.lasso``.
+            The flag `return_reg_path` is ignored.
 
         Returns
         -------
@@ -704,7 +722,9 @@ class DictionarySpams:
                 UserWarning,
                 stacklevel=2,
             )
-        out = self._reconstruct_batch(signals, sc_lambda=sc_lambda, step=step, **kwargs)
+        out = self._reconstruct_batch(
+            signals, sc_lambda=sc_lambda, step=step, normed_windows=normed_windows, **kwargs
+        )
 
         if normed and out.any():
             lib.abs_normalise(out, axis=1)
@@ -823,6 +843,7 @@ class DictionarySpams:
         lambda_lims: tuple[float, float] | list[float],
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: Literal[False] = False,
         kwargs_bisect: dict[str, Any] | None = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -837,6 +858,7 @@ class DictionarySpams:
         lambda_lims: tuple[float, float] | list[float],
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: Literal[True],
         kwargs_bisect: dict[str, Any] | None = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -851,6 +873,7 @@ class DictionarySpams:
         lambda_lims: tuple[float, float] | list[float],
         step: int = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: bool,
         kwargs_bisect: dict[str, Any] | None = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -864,6 +887,7 @@ class DictionarySpams:
         lambda_lims: tuple[float, float] | list[float],
         step: int = 1,
         normed: bool = True,
+        normed_windows: bool = True,
         full_output: bool = False,
         kwargs_bisect: dict[str, Any] | None = None,
         kwargs_lasso: dict[str, Any] | None = None,
@@ -891,6 +915,9 @@ class DictionarySpams:
         normed : bool, optional
             If True (default), normalise the reconstruction and coefficients by
             the peak absolute amplitude of the reconstruction.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling the signal.
         full_output : bool, optional
             If True, also return sparse coefficients and solver results.
         kwargs_bisect : dict, optional
@@ -970,7 +997,11 @@ class DictionarySpams:
         # Function to be bisected.
         def fun(sc_lambda: float) -> float:
             rec, _, _ = self._reconstruct_single(
-                margin, sc_lambda, step=step, **kwargs_lasso
+                margin,
+                sc_lambda,
+                step=step,
+                normed_windows=normed_windows,
+                **kwargs_lasso,
             )
             return np.sum(np.abs(rec))
 
@@ -1000,6 +1031,7 @@ class DictionarySpams:
                 result["x"],
                 step=step,
                 normed=normed,
+                normed_windows=normed_windows,
                 with_code=True,
                 **kwargs_lasso,
             )
@@ -1017,6 +1049,7 @@ class DictionarySpams:
         max_iter: int = ...,
         threshold: float = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: Literal[False] = False,
         verbose: bool = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -1033,6 +1066,7 @@ class DictionarySpams:
         max_iter: int = ...,
         threshold: float = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: Literal[True],
         verbose: bool = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -1049,6 +1083,7 @@ class DictionarySpams:
         max_iter: int = ...,
         threshold: float = ...,
         normed: bool = ...,
+        normed_windows: bool = ...,
         full_output: bool,
         verbose: bool = ...,
         kwargs_lasso: dict[str, Any] | None = ...,
@@ -1064,6 +1099,7 @@ class DictionarySpams:
         max_iter: int = 100,
         threshold: float = 0.001,
         normed: bool = True,
+        normed_windows: bool = False,
         full_output: bool = False,
         verbose: bool = True,
         kwargs_lasso: dict[str, Any] | None = None,
@@ -1095,6 +1131,11 @@ class DictionarySpams:
         normed : bool, optional
             If True (default), scale each nonzero final reconstruction by
             its peak absolute amplitude.
+        normed_windows : bool, optional
+            If True, L2-normalise patches before sparse coding and restore
+            their scale on every pass, including residual updates. The
+            default is False to avoid amplifying small residuals during
+            sparse coding.
         full_output : bool, optional
             If True, also return the residuals and per-signal iteration counts.
         verbose : bool, optional
@@ -1126,9 +1167,6 @@ class DictionarySpams:
         the result to the accumulated reconstruction, and subtract it from
         the residual. A zero initial reconstruction stops the process
         immediately for that signal.
-
-        During sparse coding, patches retain their original amplitude. This
-        prevents small residuals from being amplified between iterations.
         """
         if signals.ndim == 1:
             signals = signals[np.newaxis, :]
@@ -1146,7 +1184,7 @@ class DictionarySpams:
             step=step,
             batchsize=batchsize,
             normed=False,  # Normalisation is (optionally) applied at the END.
-            normed_windows=False,  # See NOTE in the docstring.
+            normed_windows=normed_windows,
             verbose=verbose,
             **kwargs_lasso,
         )
@@ -1171,7 +1209,7 @@ class DictionarySpams:
                 step=step,
                 batchsize=batchsize,
                 normed=False,  # Normalisation is (optionally) applied at the END.
-                normed_windows=False,  # See NOTE in the docstring.
+                normed_windows=normed_windows,
                 verbose=verbose,
                 **kwargs_lasso,
             )
@@ -1217,6 +1255,7 @@ class DictionarySpams:
             Literal["overlap", "match", "ssim"] | Callable[[NDArray, NDArray], float]
         ) = "overlap",
         normed: bool = True,
+        normed_windows: bool = True,
         kwargs_minimize: dict[str, Any] | None = None,
         kwargs_lasso: dict[str, Any] | None = None,
         verbose: bool = False,
@@ -1253,6 +1292,9 @@ class DictionarySpams:
         normed : bool, optional
             If True (default), scale nonzero reconstructions by their peak
             absolute amplitude before comparison and on return.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling the signal.
         kwargs_minimize : dict, optional
             Extra arguments for :func:`scipy.optimize.minimize_scalar`.
             Specify brackets or bounds in base-10 log space. By default,
@@ -1350,12 +1392,20 @@ class DictionarySpams:
 
         best_evaluation: tuple[float, float, NDArray] | None = None
 
+        def reconstruct_at(signal: NDArray, sc_lambda: float) -> NDArray:
+            return self.reconstruct(
+                signal,
+                sc_lambda,
+                step=step,
+                normed=normed,
+                normed_windows=normed_windows,
+                **kwargs_lasso,
+            )
+
         def cost_function(l_rec_log: float) -> float:
             nonlocal best_evaluation
             l_rec = 10**l_rec_log  # Opitimizes lambda in log. space!
-            rec = self.reconstruct(
-                strain_, l_rec, step=step, normed=normed, **kwargs_lasso
-            )
+            rec = reconstruct_at(strain_, l_rec)
             if rec.any():
                 candidate_loss = lossf(rec)
             else:
@@ -1388,9 +1438,7 @@ class DictionarySpams:
             _, loss, rec_optimised = best_evaluation
         else:
             # Custom optimisers may report a point they did not evaluate.
-            rec_optimised = self.reconstruct(
-                strain_, l_opt, step=step, normed=normed, **kwargs_lasso
-            )
+            rec_optimised = reconstruct_at(strain_, l_opt)
             loss = (
                 lossf(rec_optimised)
                 if rec_optimised.any()
@@ -1403,9 +1451,7 @@ class DictionarySpams:
         if limits is not None:
             if verbose:
                 print("Reconstructing the whole strain with the optimal lambda found.")
-            rec = self.reconstruct(
-                strain, l_opt, step=step, normed=normed, **kwargs_lasso
-            )
+            rec = reconstruct_at(strain, l_opt)
         else:
             rec = rec_optimised
 
