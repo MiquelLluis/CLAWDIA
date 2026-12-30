@@ -99,6 +99,35 @@ def test___init__(dico_initial, components_init):
     np.testing.assert_array_almost_equal(dico_initial.components, components_init, decimal=9)
 
 
+@pytest.mark.parametrize(
+    "trained, n_iter",
+    [
+        pytest.param(False, 2, id="first-training"),
+        pytest.param(False, -1, id="first-timed-training"),
+        pytest.param(True, 2, id="trained-atoms-without-training-state"),
+    ],
+)
+def test_warm_start_requires_previous_training(monkeypatch, trained, n_iter):
+    """Reject an invalid continuation before SPAMS can change the dictionary."""
+    model = DictionarySpams(
+        dict_init=np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]]),
+        lambda1=0.2,
+        n_iter=n_iter,
+        trained=trained,
+    )
+    patches = np.array([[1.0, 0.0], [0.0, 1.0]])
+    before = model.copy()
+
+    def unexpected_train(*args, **kwargs):
+        pytest.fail("Invalid warm_start reached spams.trainDL")
+
+    monkeypatch.setattr("spams.trainDL", unexpected_train)
+    with pytest.raises(ValueError, match="warm_start"):
+        model.train(patches, warm_start=True)
+
+    np.testing.assert_equal(vars(model), vars(before))
+
+
 @pytest.mark.skipif(os.name != 'posix', reason='random reproducibility of SPAM only guaranteed on Linux')
 def test_train(dico_initial, strains_clean, wave_pos_clean, components_trained):
     training_patches = clawdia.lib.extract_patches(

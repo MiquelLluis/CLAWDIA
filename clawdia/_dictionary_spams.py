@@ -222,8 +222,9 @@ class DictionarySpams:
             For instance `n_iter = -5` trains the dictionary during 5 seconds.
 
         warm_start : bool
-            If True, use the previous components as initial dictionary.
-            It can be thought of as adding more iterations to the training.
+            If True, continue a previous run with its SPAMS state and
+            training counters. Leave this False for the first call and
+            after resetting the dictionary.
             Providing different patches is discouraged and untested.
 
         verbose : bool, optional
@@ -240,6 +241,16 @@ class DictionarySpams:
         clawdia.lib.extract_patches : Useful for generating the training `patches`.
 
         """
+        if warm_start and (
+            not self.trained
+            or self.model is None
+            or self.n_iter is None
+            or self.t_train is None
+        ):
+            raise ValueError(
+                "warm_start=True requires a trained dictionary with saved SPAMS "
+                "state, iteration count and training time"
+            )
         if self.trained:
             if not warm_start:
                 raise ValueError("the dictionary has already been trained")
