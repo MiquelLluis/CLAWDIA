@@ -416,17 +416,57 @@ class DictionarySpams:
 
     def reconstruct_batch(self, signals, sc_lambda, out=None, step=1, normed=True,
                           verbose=True, **kwargs):
-        """TODO
+        """Reconstruct a batch of signals in a single sparse-coding call.
 
-        Reconstruct multiple signals, each one as a sparse combination of
-        dictionary atoms.
+        Reassemble each signal by averaging its overlapping reconstructed
+        patches. Use this method when the temporary arrays for the entire
+        batch fit comfortably in memory.
 
-        WARNING: Only viable for small 'signals' set, it is really memory
-        expensive (all patches are stored in a single array in memory).
+        Parameters
+        ----------
+        signals : ndarray of shape (n_signals, n_samples)
+            Signals to reconstruct, with one signal per row.
+        sc_lambda : float
+            Regularisation parameter for sparse coding.
+        out : ndarray, optional
+            Deprecated argument retained for compatibility. Its value is
+            ignored.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        normed : bool, optional
+            If True (default), normalise each nonzero reconstruction by its
+            peak absolute amplitude.
+        verbose : bool, optional
+            Retained for compatibility. Ignored.
+        **kwargs
+            Extra arguments passed to ``spams.lasso``. Also accepts
+            `normed_windows` to control patch normalisation, as in
+            `reconstruct_minibatch`.
 
-        WARNING: 'out' deprecated, left for backwards compatibility but will
-        be ignored if given.
+        Returns
+        -------
+        ndarray of shape (n_signals, n_samples)
+            Reconstructed signals.
 
+        See Also
+        --------
+        reconstruct_minibatch : Process large batches in smaller groups.
+
+        Notes
+        -----
+        For signals much longer than an atom, one dense patch array takes
+        roughly ``a_length / step`` times as much memory as the input. Small
+        steps relative to the atom length cause many windows to overlap, so
+        most input samples are copied into multiple patches. Patch
+        normalisation, sparse coding and patch reconstruction can add further
+        temporary allocations.
+
+        For example, 1,000 signals of 4,096 ``float64`` samples each occupy
+        about 31 MiB, and the final output occupies another 31 MiB. With
+        256-sample atoms and ``step=1``, one dense patch array alone takes
+        about 7.3 GiB. With ``step=128`` (50% overlap), the same patch array
+        takes about 61 MiB. With modest batches or little overlap, the memory
+        savings from :meth:`reconstruct_minibatch` can be small.
         """
         out = self._reconstruct_batch(signals, sc_lambda=sc_lambda, step=step, **kwargs)
 
@@ -439,11 +479,49 @@ class DictionarySpams:
 
     def reconstruct_minibatch(self, signals, *, sc_lambda, step=1, batchsize=4, normed=True,
                               normed_windows=True, verbose=True, **kwargs):
-        """TODO
+        """Reconstruct signals with sparse coding in minibatches.
 
-        Reconstruct multiple signals, each one as a sparse combination of
-        dictionary atoms. Minibatch version.
+        Apply the same reconstruction as :meth:`reconstruct_batch` to groups
+        of signals. Write each group's reconstruction into a full-sized
+        output array before processing the next group.
 
+        Parameters
+        ----------
+        signals : ndarray of shape (n_signals, n_samples)
+            Signals to reconstruct, with one signal per row.
+        sc_lambda : float
+            Regularisation parameter for sparse coding.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        batchsize : int or None, optional
+            Number of signals per minibatch. The default is 4.
+        normed : bool, optional
+            If True (default), normalise each nonzero reconstruction by its
+            peak absolute amplitude.
+        normed_windows : bool, optional
+            If True (default), L2-normalise patches before sparse coding and
+            restore their scale before reassembling each signal.
+        verbose : bool, optional
+            If True (default), display a progress bar for all minibatches.
+        **kwargs
+            Extra arguments passed to ``spams.lasso``.
+
+        Returns
+        -------
+        ndarray of shape (n_signals, n_samples)
+            Reconstructed signals.
+
+        See Also
+        --------
+        reconstruct_batch : Reconstruct all signals in one sparse-coding call.
+
+        Notes
+        -----
+        The input and output arrays cover all signals. Temporary patch arrays
+        and sparse codes cover only the current minibatch. This saves the most
+        memory when `step` is small relative to the atom length. Sparse coding and
+        reconstruction use additional memory. Smaller minibatches also make
+        more calls to SPAMS, so `batchsize` can affect runtime.
         """
         n_signals = signals.shape[0]
         n_minibatch = n_signals // batchsize
@@ -492,7 +570,83 @@ class DictionarySpams:
         kwargs_bisect={},
         kwargs_lasso={}
     ) -> tuple[NDArray, NDArray, NDArray] | NDArray:
-        """TODO"""
+        """Reconstruct a signal with background noise suppression as the priority.
+
+        Choose the sparse-coding regularisation parameter automatically from
+        a segment expected to contain only background noise. Then use that
+        parameter to reconstruct the full signal.
+
+        Parameters
+        ----------
+        signal : ndarray of shape (n_samples,)
+            Signal to reconstruct.
+        margin : int or tuple or list or ndarray
+            Samples expected to represent the background noise in `signal`.
+            An integer selects the leading samples as ``signal[:margin]``.
+            A pair selects the start and exclusive stop. An array supplies
+            the margin samples directly.
+        lambda_lims : tuple or list of (float, float)
+            Search endpoints. The margin reconstruction should be zero at
+            exactly one endpoint.
+        step : int, optional
+            Spacing in samples between consecutive patches. The default is 1.
+        normed : bool, optional
+            If True (default), normalise the reconstruction and coefficients by
+            the peak absolute amplitude of the reconstruction.
+        full_output : bool, optional
+            If True, also return sparse coefficients and solver results.
+        kwargs_bisect : dict, optional
+            Extra keyword arguments for `clawdia.lib.semibool_bisect`.
+        kwargs_lasso : dict, optional
+            Extra keyword arguments for ``spams.lasso``.
+
+        Returns
+        -------
+        rec : ndarray of shape (n_samples,)
+            Reconstructed signal. All zeros if the endpoints fail to bracket
+            the transition.
+        code : scipy.sparse.csc_matrix or None
+            Sparse coefficients of shape ``(self.components.shape[0], n_patches)``, or None if
+            the transition was not bracketed. Returned only when `full_output`
+            is True.
+        result : dict
+            Bisection results in the format returned by
+            `clawdia.lib.semibool_bisect`. If the transition was not bracketed,
+            ``'converged'`` is False and ``'x'`` is the smaller endpoint.
+            Returned only when `full_output` is True.
+
+        See Also
+        --------
+        reconstruct : Reconstruct a signal at a fixed regularisation value.
+        clawdia.lib.semibool_bisect : Locate a zero-to-nonzero boundary.
+
+        Notes
+        -----
+        The search uses the L1 norm of the reconstructed margin (the sum of the
+        absolute sample values) as a measure of recovered noise [1]_. Bisection
+        assumes a single transition to an all-zero reconstruction within
+        `lambda_lims`. The full signal is reconstructed using the last tested
+        parameter on the nonzero side of the bracket, keeping the
+        regularisation close to the point where the reconstructed margin drops
+        to zero. Each bisection step depends on the previous result and
+        requires a separate margin reconstruction, adding cost compared with a
+        fixed parameter.
+
+        This method can be particularly useful for short transients with power
+        well above the background. Faint parts of the target waveform can be
+        suppressed along with the noise. In the GW170817 example [1]_, a 0.5 s
+        segment starting 0.2 s after merger served as the margin. The
+        reconstruction suppressed most of the background and recovered only
+        part of the waveform.
+
+        References
+        ----------
+        .. [1] M. Llorens-Monteagudo, A. Torres-Forné, and J. A. Font (2026).
+               CLAWDIA: a dictionary learning framework for gravitational-wave
+               data analysis. Machine Learning: Science and Technology 7(4),
+               045014, sections 3.1.2 and 5.1.
+               https://doi.org/10.1088/2632-2153/ae7e3a
+        """
 
         if isinstance(margin, int):
             margin = signal[:margin]
