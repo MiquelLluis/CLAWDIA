@@ -524,6 +524,9 @@ class TestBatchAndMinibatchReconstruction:
             ]
         )
         options = {"sc_lambda": 0.25, "normed": False, "normed_windows": False}
+        single = np.stack(
+            [identity_dictionary.reconstruct(signal, **options) for signal in signals]
+        )
         batch = identity_dictionary.reconstruct_batch(
             signals, verbose=False, **options
         )
@@ -531,7 +534,7 @@ class TestBatchAndMinibatchReconstruction:
             signals, batchsize=2, verbose=False, **options
         )
 
-        for reconstruction in (batch, minibatch):
+        for reconstruction in (single, batch, minibatch):
             np.testing.assert_allclose(
                 reconstruction, expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
             )
