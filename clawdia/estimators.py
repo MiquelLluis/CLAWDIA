@@ -31,7 +31,7 @@ def ssim(x, y):
     similarity between two signals or images, accounting for luminance,
     contrast, and structure [1]_, [2]_.
 
-    Reference values:
+    Reference values::
 
          1 → Perfect similarity.
          0 → No similarity.
@@ -195,7 +195,7 @@ def overlap(x, y, *, at=1, psd=None, window=('tukey', 0.5)):
     """Compute the Overlap between two signals:
         O = (x|y) / sqrt((x|x) · (y|y))
 
-    Reference values:
+    Reference values::
 
          1 → Perfect correlation.
          0 → No correlation.

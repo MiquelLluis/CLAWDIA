@@ -33,9 +33,8 @@ class BoundaryError(ValueError):
 
 
 def abs_normalize(array, axis=-1):
-    """TODO
-    Normalitza inplace un array ignorant els errors de divissió entre 0 i
-    canviant els nan a 0.
+    """Normalise an array in place by its maximum absolute value along axis,
+    ignoring division by zero and setting NaNs to zero.
 
     """
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -44,9 +43,8 @@ def abs_normalize(array, axis=-1):
 
 
 def l2_normalize(array, axis=-1):
-    """TODO
-    Normalitza inplace un array amb la norma L2 ignorant els errors de divissió
-    entre 0 i canviant els nan a 0.
+    """Normalise an array in place by its L2 norm along axis,
+    ignoring division by zero and setting NaNs to zero.
 
     """
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -182,9 +180,9 @@ def extract_patches(
 ) -> tuple[NDArray, NDArray] | NDArray:
     """Extract patches from 'signals'.
 
-    TODO
-
-    Note that if randomly selected, it is not prevented to repeat patches.
+    Slide a window of length `patch_size` along each signal in steps of
+    `step` samples. If fewer patches than available are requested, select
+    them at random with replacement.
 
     PARAMETERS
     ----------
