@@ -309,7 +309,7 @@ class TestReconstruct:
         """Swapping two patches changes which regularisation path SPAMS returns."""
         a = np.array([0.8, -0.48, 0.36, 0.0])
         b = np.array([0.0, 0.6, 0.8, 0.0])
-        options = dict(step=4, return_reg_path=True, max_length_path=6, numThreads=1)
+        options = {"step": 4, "return_reg_path": True, "max_length_path": 6, "numThreads": 1}
         _, path_a = identity_dictionary.reconstruct(a, 0.1, **options)
         _, path_b = identity_dictionary.reconstruct(b, 0.1, **options)
         assert not np.array_equal(path_a, path_b)
@@ -332,7 +332,7 @@ class TestReconstruct:
     ):
         """Return the original first-patch path without rescaling it."""
         signal = np.array([0.8, -0.48, 0.36, 0.0, 0.0, 0.6, 0.8, 0.0])
-        options = dict(step=4, normed=normed, numThreads=1)
+        options = {"step": 4, "normed": normed, "numThreads": 1}
         expected, expected_code = identity_dictionary.reconstruct(
             signal, 0.1, with_code=True, return_reg_path=False, **options
         )
@@ -583,6 +583,18 @@ class TestBatchAndMinibatchReconstruction:
 
 
 class TestReconstructMarginConstrained:
+    def test_raw_patches_in_search_and_reconstruction(self, identity_dictionary):
+        reconstruction, _, result = identity_dictionary.reconstruct_margin_constrained(
+            np.array([4.0, 3.0, 12.0, 0.0]),
+            margin=2,
+            lambda_lims=(0.1, 5.0),
+            normed=False,
+            normed_windows=False,
+            full_output=True,
+        )
+        assert result["x"] == pytest.approx(4.0)
+        np.testing.assert_allclose(reconstruction, [0, 0, 8, 0], atol=SPAMS_ATOL)
+
     def test_ignores_reg_path_during_search_and_reconstruction(self, identity_dictionary):
         options = {"return_reg_path": True}
         reconstruction, code, result = identity_dictionary.reconstruct_margin_constrained(
@@ -666,10 +678,27 @@ class TestReconstructMarginConstrained:
 
 
 class TestReconstructIterative:
+    def test_normalises_initial_and_residual_patches(self, identity_dictionary):
+        reconstruction = identity_dictionary.reconstruct_iterative(
+            np.array([2.0, 0.0, 0.0, 0.0]),
+            sc_lambda=0.25,
+            max_iter=2,
+            normed=False,
+            normed_windows=True,
+            verbose=False,
+        )
+        # Compute the expected value.
+        first_pass = 2.0 * (1.0 - 0.25)
+        residual_after_first_pass = 2.0 - first_pass
+        second_pass = residual_after_first_pass * (1.0 - 0.25)
+        expected = first_pass + second_pass
+        
+        np.testing.assert_allclose(reconstruction, [[expected, 0, 0, 0]])
+
     def test_accepts_single_signal_as_1d_array(self, identity_dictionary):
         """Return the same one-row outputs for a signal and a one-row batch."""
         signal = np.array([1.0, 0.5, 0.0, 0.0])
-        options = dict(sc_lambda=0.2, normed=False, full_output=True, verbose=False)
+        options = {"sc_lambda": 0.2, "normed": False, "full_output": True, "verbose": False}
 
         result = identity_dictionary.reconstruct_iterative(signal, **options)
         expected = identity_dictionary.reconstruct_iterative(signal[np.newaxis, :], **options)
@@ -785,16 +814,11 @@ class TestReconstructLossOptimised:
             assert rfft.call_count == 1 + len(points)
         assert loss == pytest.approx(min(expected), rel=SPAMS_RTOL, abs=SPAMS_ATOL)
 
-    def test_finds_known_lambda(self, identity_dictionary):
-        """Recover the penalty of 0.4 that shrinks a unit peak to 0.6.
-        
-        Like in TestReconstruct.test_identity_dictionary_soft_thresholds, we
-        use the property that the identity dictionary transforms the LASSO
-        minimisation into the elementwise soft-thresholding operator. 
-        The expected lambda is therefore 1 - 0.6 = 0.4 .
-        """
-        signal = np.array([1.0, 0.0, 0.0, 0.0])
-        reference = np.array([0.6, 0.0, 0.0, 0.0])
+    @pytest.mark.parametrize("normed_windows, expected", [(True, 0.4), (False, 0.8)])
+    def test_finds_known_lambda(self, identity_dictionary, normed_windows, expected):
+        """Shrink a peak by 40% using a relative or absolute threshold."""
+        signal = np.array([2.0, 0.0, 0.0, 0.0])
+        reference = np.array([1.2, 0.0, 0.0, 0.0])
 
         def squared_error(x, y):
             return float(np.mean((x - y) ** 2))
@@ -805,6 +829,7 @@ class TestReconstructLossOptimised:
                 reference=reference,
                 loss_func=squared_error,
                 normed=False,
+                normed_windows=normed_windows,
                 kwargs_minimize={
                     "method": "bounded",
                     "bounds": (np.log10(0.05), np.log10(0.9)),
@@ -815,7 +840,7 @@ class TestReconstructLossOptimised:
 
         # `xatol=1e-7` in log10(lambda) corresponds to about 2.3e-7 relative
         # in lambda. Allow 1e-5 as a reasonable margin.
-        assert optimum == pytest.approx(0.4, rel=1e-5, abs=0)
+        assert optimum == pytest.approx(expected, rel=1e-5, abs=0)
         np.testing.assert_allclose(
             reconstruction, reference, rtol=1e-5, atol=1e-7
         )
