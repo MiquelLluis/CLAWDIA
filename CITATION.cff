@@ -7,17 +7,24 @@ authors:
     given-names: Alejandro
   - family-names: Font
     given-names: José A.
-title: "CLAWDIA: A Dictionary Learning Framework for Gravitational-Wave Data Analysis"
-type: article
-journal: "Machine Learning: Science and Technology"
-year: 2026
-volume: 7
-issue: 4
-pages: "045014"
-doi: 10.1088/2632-2153/ae7e3a
-url: https://doi.org/10.1088/2632-2153/ae7e3a
-identifiers:
-  - type: doi
-    value: 10.1088/2632-2153/ae7e3a
-  - type: arxiv
-    value: 2511.16750
+title: CLAWDIA
+type: software
+preferred-citation:
+  authors:
+    - family-names: Llorens-Monteagudo
+      given-names: Miquel
+    - family-names: Torres-Forné
+      given-names: Alejandro
+    - family-names: Font
+      given-names: José A.
+  title: "CLAWDIA: A Dictionary Learning Framework for Gravitational-Wave Data Analysis"
+  type: article
+  journal: "Machine Learning: Science and Technology"
+  year: 2026
+  volume: "7"
+  issue: "4"
+  start: "045014"
+  doi: 10.1088/2632-2153/ae7e3a
+  identifiers:
+    - type: url
+      value: https://arxiv.org/abs/2511.16750
