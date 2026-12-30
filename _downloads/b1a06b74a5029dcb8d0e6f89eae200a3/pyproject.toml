@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "CLAWDIA"
-version = "0.5.1.dev0"
+version = "0.5.1"
 authors = [
     { name = "Miquel Lluís Llorens Monteagudo", email = "miquel.llorens@uv.es" }
 ]
@@ -17,6 +17,8 @@ dependencies = [
     "matplotlib>=3.9.1",
     "numpy>=1.26.4,<2",
     "scipy>=1.14.1",
+    # DICTOL 0.1.0 imports pkg_resources at runtime.
+    "setuptools<82",
     "spams-bin>=2.6.5.4",
     "tqdm>=4.66.1"
 ]

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -7,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>clawdia.dictionaries &#8212; CLAWDIA 0.5.1.dev0 documentation</title>
+    <title>clawdia.dictionaries &#8212; CLAWDIA 0.5.1 documentation</title>
   
   
   
@@ -26,41 +25,49 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=6e061ff1" />
   
   <!-- So that users can add custom icons -->
-  <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=215e94d7"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=b9afe91b"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/clawdia/dictionaries';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.5.1.dev0" />
+  <meta name="docsearch:version" content="0.5.1" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
   </head>
-  
-  
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
-
+  <body data-default-mode="">
   
   
   <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
     <i class="fa-solid fa-arrow-up"></i>Back to top</button>
-
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -86,9 +93,9 @@
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -99,7 +106,7 @@
     <a href="../../index.html" class="navbar-brand" style="color: inherit; cursor: pointer;">
         <img src="../../_static/clawdia-logo.svg" class="navbar-project-icon" alt="CLAWDIA logo" />
         <span class="navbar-project-name">CLAWDIA</span>
-        <span class="navbar-project-version">v0.5.1.dev0</span>
+        <span class="navbar-project-version">v0.5.1</span>
     </a>
 </div></div>
     
@@ -130,7 +137,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -140,11 +147,18 @@
       
         <div class="navbar-item">
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
-</button></div>
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
       
         <div class="navbar-item"><ul class="navbar-icon-links"
     aria-label="Icon Links">
@@ -157,8 +171,7 @@
           
           
           
-          <a href="https://github.com/MiquelLluis/clawdia" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/MiquelLluis/CLAWDIA" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
       
@@ -169,7 +182,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -190,7 +203,7 @@
       
         
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
         
 
@@ -224,11 +237,18 @@
         
           <div class="navbar-item">
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
-</button></div>
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
         
           <div class="navbar-item"><ul class="navbar-icon-links"
     aria-label="Icon Links">
@@ -241,8 +261,7 @@
           
           
           
-          <a href="https://github.com/MiquelLluis/clawdia" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i>
-            <span class="sr-only">GitHub</span></a>
+          <a href="https://github.com/MiquelLluis/CLAWDIA" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
         
@@ -282,7 +301,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="../../index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     
@@ -306,7 +325,7 @@
                 <article class="bd-article">
                   
   <h1>Source code for clawdia.dictionaries</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Main module for managing all SDL models.</span>
+<span></span><span class="sd">"""Main module for managing all SDL models.</span>
 
 <span class="sd">This module serves as the central interface for handling dictionary models </span>
 <span class="sd">included in the CLAWDIA pipeline. It provides classes and functions to load, </span>
@@ -315,43 +334,43 @@
 <span class="sd">Low-Rank Sparse Dictionary Learning (LRSDL) models, ensuring compatibility and </span>
 <span class="sd">ease of use.</span>
 
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._dictionary_spams</span><span class="w"> </span><span class="kn">import</span> <span class="n">DictionarySpams</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._dictionary_lrsdl</span><span class="w"> </span><span class="kn">import</span> <span class="n">DictionaryLRSDL</span>
 
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;DictionarySpams&#39;</span><span class="p">,</span> <span class="s1">&#39;DictionaryLRSDL&#39;</span><span class="p">,</span> <span class="s1">&#39;load&#39;</span><span class="p">,</span> <span class="s1">&#39;save&#39;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'DictionarySpams'</span><span class="p">,</span> <span class="s1">'DictionaryLRSDL'</span><span class="p">,</span> <span class="s1">'load'</span><span class="p">,</span> <span class="s1">'save'</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="load">
 <a class="viewcode-back" href="../../clawdia.dictionaries.html#clawdia.dictionaries.load">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">file</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Load a trusted dictionary archive and restore its model state.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Load a trusted dictionary archive and restore its model state."""</span>
     <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">allow_pickle</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">archive</span><span class="p">:</span>
         <span class="n">dico_raw</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">key</span><span class="p">:</span> <span class="n">value</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">value</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">}</span>
-    <span class="n">is_legacy</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;_clawdia_format_version&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+    <span class="n">is_legacy</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'_clawdia_format_version'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
 
     <span class="c1"># Initialize the correct dictionary instance.</span>
-    <span class="k">if</span> <span class="s1">&#39;lambd2&#39;</span> <span class="ow">in</span> <span class="n">dico_raw</span><span class="p">:</span>  <span class="c1"># LRSDL</span>
+    <span class="k">if</span> <span class="s1">'lambd2'</span> <span class="ow">in</span> <span class="n">dico_raw</span><span class="p">:</span>  <span class="c1"># LRSDL</span>
         <span class="n">dico</span> <span class="o">=</span> <span class="n">DictionaryLRSDL</span><span class="p">(</span>
-            <span class="n">lambd</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;lambd&#39;</span><span class="p">),</span> <span class="n">lambd2</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;lambd2&#39;</span><span class="p">),</span> <span class="n">eta</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;eta&#39;</span><span class="p">),</span>
-            <span class="n">k</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;k&#39;</span><span class="p">),</span> <span class="n">k0</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;k0&#39;</span><span class="p">),</span> <span class="n">updateX_iters</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;updateX_iters&#39;</span><span class="p">),</span>
-            <span class="n">updateD_iters</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;updateD_iters&#39;</span><span class="p">)</span>
+            <span class="n">lambd</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'lambd'</span><span class="p">),</span> <span class="n">lambd2</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'lambd2'</span><span class="p">),</span> <span class="n">eta</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'eta'</span><span class="p">),</span>
+            <span class="n">k</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'k'</span><span class="p">),</span> <span class="n">k0</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'k0'</span><span class="p">),</span> <span class="n">updateX_iters</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'updateX_iters'</span><span class="p">),</span>
+            <span class="n">updateD_iters</span><span class="o">=</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'updateD_iters'</span><span class="p">)</span>
         <span class="p">)</span>
     
     <span class="k">else</span><span class="p">:</span>  <span class="c1"># SPAMS</span>
-        <span class="n">dict_init</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;dict_init&#39;</span><span class="p">)</span>
+        <span class="n">dict_init</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'dict_init'</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">is_legacy</span><span class="p">:</span>
             <span class="c1"># Pre-0.4 SPAMS archives store atoms as columns. Use the saved</span>
             <span class="c1"># dimensions when possible because singleton axes have both flags.</span>
             <span class="n">atom_shape</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;d_size&#39;</span><span class="p">),</span>
-                <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;a_length&#39;</span><span class="p">,</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;p_size&#39;</span><span class="p">)),</span>
+                <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'d_size'</span><span class="p">),</span>
+                <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'a_length'</span><span class="p">,</span> <span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'p_size'</span><span class="p">)),</span>
             <span class="p">)</span>
             <span class="n">transposed</span> <span class="o">=</span> <span class="n">dict_init</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">f_contiguous</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dict_init</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">c_contiguous</span>
             <span class="k">if</span> <span class="n">atom_shape</span> <span class="o">!=</span> <span class="n">atom_shape</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
@@ -361,8 +380,8 @@
                     <span class="n">transposed</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">if</span> <span class="n">transposed</span><span class="p">:</span>
                 <span class="n">dict_init</span> <span class="o">=</span> <span class="n">dict_init</span><span class="o">.</span><span class="n">T</span>
-                <span class="k">if</span> <span class="s1">&#39;components&#39;</span> <span class="ow">in</span> <span class="n">dico_raw</span><span class="p">:</span>
-                    <span class="n">dico_raw</span><span class="p">[</span><span class="s1">&#39;components&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="p">[</span><span class="s1">&#39;components&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+                <span class="k">if</span> <span class="s1">'components'</span> <span class="ow">in</span> <span class="n">dico_raw</span><span class="p">:</span>
+                    <span class="n">dico_raw</span><span class="p">[</span><span class="s1">'components'</span><span class="p">]</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="p">[</span><span class="s1">'components'</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
 
         <span class="c1"># A saved model may have been constructed with ignore_completeness=True.</span>
         <span class="n">dico</span> <span class="o">=</span> <span class="n">DictionarySpams</span><span class="p">(</span>
@@ -370,8 +389,8 @@
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dico</span><span class="p">,</span> <span class="n">DictionaryLRSDL</span><span class="p">):</span>
-        <span class="c1"># Dictol&#39;s arrays already have the backend&#39;s layout on disk.</span>
-        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;D_range&#39;</span><span class="p">,</span> <span class="s1">&#39;Y_range&#39;</span><span class="p">):</span>
+        <span class="c1"># Dictol's arrays already have the backend's layout on disk.</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'D_range'</span><span class="p">,</span> <span class="s1">'Y_range'</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dico_raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
                 <span class="n">dico_raw</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">dico_raw</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
     <span class="nb">vars</span><span class="p">(</span><span class="n">dico</span><span class="p">)</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dico_raw</span><span class="p">)</span>
@@ -383,7 +402,7 @@
 <div class="viewcode-block" id="save">
 <a class="viewcode-back" href="../../clawdia.dictionaries.html#clawdia.dictionaries.save">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">dico</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Same as using the dictionary&#39;s save method.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Same as using the dictionary's save method."""</span>
     <span class="n">dico</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">file</span><span class="p">)</span></div>
 
 </pre></div>
@@ -415,8 +434,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -436,8 +455,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
-    <br/>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
   </p>
 </div>
       
@@ -450,7 +468,7 @@
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
