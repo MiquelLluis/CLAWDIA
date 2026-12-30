@@ -59,6 +59,7 @@ intersphinx_mapping = {
 html_static_path = ['_static']
 templates_path = ['_templates']
 html_theme = 'pydata_sphinx_theme'
+html_title = f"CLAWDIA {version} documentation"
 html_css_files = [
     'custom.css',
 ]
