@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/clawdia-title-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/source/_static/clawdia-title-light.svg">
-    <img alt="CLAWDIA: Classification of Waves via Dictionary-based Algorithms" src="docs/source/_static/clawdia-title-light.svg">
+    <img alt="CLAWDIA: Comprehensive Library for the Analysis of Waves via Dictionary-based Algorithms" src="docs/source/_static/clawdia-title-light.svg">
   </picture>
 </p>
 
