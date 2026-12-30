@@ -41,10 +41,8 @@ autodoc_default_options = {
 }
 exclude_patterns = []
 
-suppress_warnings = ["autosummary"]
-
-# Add explicit anchors to methods and class members
-numpydoc_class_members_toctree = True  # Ensures class methods are linked in the "On this page" section
+# Autodoc documents methods on the class page.
+numpydoc_class_members_toctree = False
 autodoc_default_flags = ['members', 'show-inheritance']
 
 # To Enable Cross-Referencing with Sphinx (Intersphinx)
