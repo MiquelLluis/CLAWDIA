@@ -16,7 +16,7 @@ reconstruction, and prediction, and can be used independently or combined in
 custom workflows.
 
 A lightweight classification pipeline is included as a reference implementation.
-It chains together preprocessing (via GWADAMA), sparse denoising, and an LRSDL
+It chains together dictionary-based denoising and normalisation with an LRSDL
 classifier to perform supervised classification in low signal-to-noise ratio
 conditions. The pipeline is not the architectural centre of the framework but a
 convenient example of how individual components can be assembled into a
