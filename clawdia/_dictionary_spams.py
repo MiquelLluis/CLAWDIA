@@ -1,5 +1,6 @@
 """SPAMS-based sparse dictionary for waveform reconstruction."""
 
+import inspect
 import time
 import warnings
 from collections.abc import Callable
@@ -54,41 +55,60 @@ if not "__version__" in dir(spams) or spams.__version__ <= "2.6.5.4":  # pyright
     os.environ["KMP_WARNINGS"] = "FALSE"
 
 
-def _train_dl_checked(X: NDArray, **kwargs: Any) -> tuple[NDArray, dict[str, Any]]:
-    """Train with SPAMS and validate the returned dictionary and model.
+# Capture the installed wrapper's defaults, including optional learning parameters.
+_TRAIN_DL_SIGNATURE = inspect.signature(spams.trainDL)
 
-    Parameters
-    ----------
-    X : ndarray of shape (a_length, n_patches)
-        Training patches with one patch per column.
-    **kwargs
-        Keyword arguments forwarded to ``spams.trainDL``. Set
-        ``return_model=True`` to request both outputs.
 
-    Returns
-    -------
-    components : ndarray
-        Trained dictionary with atoms stored as columns.
-    model : dict
-        SPAMS training state.
+def _solver_settings(options: dict[str, Any]) -> dict[str, Any]:
+    """Return the SPAMS learning settings with omitted defaults filled in.
 
-    Raises
-    ------
-    TypeError
-        If SPAMS does not return an array and a model dictionary.
+    Training records these settings in the history and compares them with
+    the previous call's settings to decide whether to reuse the solver state.
     """
-    result = spams.trainDL(X, **kwargs)
+    execution_options = {"verbose", "numThreads", "log_deprecated", "logName"}
+    bound = _TRAIN_DL_SIGNATURE.bind(None, **options)
+    bound.apply_defaults()
+    settings = {}
+    for key, value in bound.arguments.items():
+        # train() records lambda1 as a top-level history field and compares it
+        # separately.
+        if key in execution_options or key in {
+            "X", "D", "model", "return_model", "iter", "lambda1"
+        }:
+            continue
+        if isinstance(value, np.generic):
+            value = value.item()
+        if not isinstance(value, (int, float, bool, str, type(None))):
+            raise TypeError(f"Expected a scalar SPAMS setting for {key!r}")
+        settings[key] = value
+    # SPAMS resolves this default inside trainDL, after argument binding.
+    if settings["iter_updateD"] is None:
+        settings["iter_updateD"] = 5 if settings["batch"] else 1
+    return settings
 
-    if not isinstance(result, tuple) or len(result) != 2:
-        raise TypeError("spams.trainDL returned an unexpected result")
 
-    components, model = result
-    if not isinstance(components, np.ndarray):
-        raise TypeError("spams.trainDL did not return an array")
-    if not isinstance(model, dict):
-        raise TypeError("spams.trainDL did not return a model dictionary")
+def _validate_model_and_get_iters(model: dict[str, Any], atoms: NDArray) -> int:
+    """Validate solver statistics against the atoms and return total iterations.
 
-    return components, model
+    The returned counter includes earlier calls when SPAMS reused a solver
+    model. Training subtracts the previous counter to get this call's iterations.
+    """
+    k, length = atoms.shape
+    if not isinstance(model, dict) or model.keys() != {"A", "B", "iter"}:
+        raise ValueError("Invalid SPAMS model fields")
+    for key, shape in (("A", (k, k)), ("B", (length, k))):
+        matrix = model[key]
+        if (
+            not isinstance(matrix, np.ndarray)
+            or matrix.shape != shape
+            or matrix.dtype != atoms.dtype
+            or not np.isfinite(matrix).all()
+        ):
+            raise ValueError(f"Invalid SPAMS model matrix {key}")
+    count = model["iter"]
+    if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 0:
+        raise ValueError("Invalid SPAMS iteration counter")
+    return int(count)
 
 
 class DictionarySpams:
@@ -112,7 +132,8 @@ class DictionarySpams:
         None. If both are supplied, `dict_init` takes precedence.
     model : dict, optional
         SPAMS training state containing ``'A'``, ``'B'``, and ``'iter'``.
-        Supply the previous state to resume SPAMS training from it.
+        Supplying a model marks the dictionary as trained. To resume with
+        these statistics, pass ``reuse_model=True`` to `train`.
     signal_pool : ndarray, optional
         C-contiguous signal or batch of signals with one signal per row.
         Required when `dict_init` is None.
@@ -137,18 +158,13 @@ class DictionarySpams:
         the dictionary from random patches of `signal_pool`.
     ignore_completeness : bool, optional
         If False (default), require strictly more atoms than samples per atom.
-    lambda1 : float, optional
-        Default regularisation parameter for training.
     batch_size : int, optional
         Training minibatch size. The default is 64.
-    n_iter : int, optional
-        Default iteration count for training. A negative value specifies the
-        duration in seconds.
     n_train : int, optional
         Number of patches used by a previous training run.
     trained : bool, optional
         Whether the supplied state represents a trained dictionary. The default
-        is False.
+        is False. Supplying a model sets this to True.
     mode_traindl : int, optional
         Sparse-coding mode passed to ``spams.trainDL``. The default is 0.
     modeD_traindl : int, optional
@@ -168,19 +184,22 @@ class DictionarySpams:
     d_size, a_length : int
         Configured number of atoms and length of each atom, respectively.
     lambda1 : float or None
-        Regularisation parameter used for training.
+        Regularisation parameter used in the latest successful training call.
     batch_size : int
         Training minibatch size.
     trained : bool
         Whether the dictionary has been trained.
     n_iter : int or None
-        Recorded iteration count, or the configured training limit
-        before training.
+        Iterations completed in the latest call. The SPAMS counter in
+        ``model["iter"]`` includes earlier calls that share solver state.
     t_train : float or None
-        Elapsed training time in seconds, or the requested duration for
-        time-limited training. None if no time is recorded.
+        Measured duration of the latest SPAMS training call in seconds.
     n_train : int or None
-        Recorded number of training patches.
+        Number of patches supplied in the latest call.
+    training_history : list of dict
+        One record per successful call since initialisation or reset.
+        Each record contains ``lambda1`` and ``solver_settings``. Automatic
+        solver reuse consults the latest record.
     identifier : str
         Dictionary label.
     model : dict or None
@@ -221,9 +240,7 @@ class DictionarySpams:
         allow_allzeros: bool = False,
         random_state: lib.PCG64Seed = None,
         ignore_completeness: bool = False,
-        lambda1: float | None = None,
         batch_size: int = 64,
-        n_iter: int | None = None,
         n_train: int | None = None,
         trained: bool = False,
         mode_traindl: int = 0,
@@ -235,13 +252,12 @@ class DictionarySpams:
         self.dict_init = dict_init
         self.a_length = a_length
         self.d_size = d_size
-        self.lambda1 = lambda1
+        self.lambda1: float | None = None
         self.batch_size = batch_size
-        self.n_iter = n_iter
-        self.t_train: float | None = (
-            -n_iter if n_iter is not None and n_iter < 0 else None
-        )
-        self.trained = trained
+        self.n_iter: int | None = None
+        self.t_train: float | None = None
+        self.training_history: list[dict[str, Any]] = []
+        self.trained = trained or (model is not None)
         self.n_train = n_train
         self.mode_traindl = mode_traindl
         self.modeD_traindl = modeD_traindl
@@ -273,85 +289,104 @@ class DictionarySpams:
             )
             self.components = self.dict_init
 
-    def _validate_training_inputs(
+    def _prepare_training_options(
         self,
         patches: NDArray,
         *,
-        lambda1: float | None,
-        n_iter: int | None,
-        warm_start: bool,
-    ) -> tuple[float, int]:
-        """Validate continuation and resolve the training defaults."""
-        if warm_start and (
-            not self.trained
-            or self.model is None
-            or self.n_iter is None
-            or self.t_train is None
-        ):
-            raise ValueError(
-                "warm_start=True requires a trained dictionary with saved SPAMS "
-                "state, iteration count and training time"
+        lambda1: float,
+        n_iter: int,
+        same_population: bool | None,
+        reuse_model: bool | None,
+        verbose: bool,
+        threads: int,
+        kwargs: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Validate training inputs and build the SPAMS call options."""
+        if "warm_start" in kwargs:
+            raise TypeError(
+                "warm_start was removed. Use same_population=True to continue "
+                "training and reuse_model to override solver state selection."
             )
-        if self.trained:
-            if not warm_start:
-                raise ValueError("the dictionary has already been trained")
-            if lambda1 is not None and lambda1 != self.lambda1:
-                raise ValueError(
-                    "the 'lambda1' parameter must be the same "
-                    "as the one used at the previous training"
-                )
-
+        if isinstance(n_iter, bool) or not isinstance(n_iter, (int, np.integer)):
+            raise TypeError("n_iter must be an integer")
+        if n_iter == 0:
+            raise ValueError("n_iter must be nonzero")
+        if isinstance(lambda1, bool) or not isinstance(
+            lambda1, (int, float, np.integer, np.floating)
+        ):
+            raise TypeError("lambda1 must be a real number")
+        lambda1 = float(lambda1)
+        if not np.isfinite(lambda1):
+            raise ValueError("lambda1 must be finite")
+        if patches.ndim != 2 or not len(patches) or patches.shape[1] == 0:
+            raise ValueError("Expected nonempty two-dimensional patches")
         if patches.shape[1] != self.a_length:
             raise ValueError(
-                "the length of 'patches' must be the same as the"
-                " atoms of the dictionary"
+                "The length of 'patches' must match the atom length."
             )
+        if self.trained:
+            if not isinstance(same_population, bool):
+                raise ValueError("Retraining requires same_population=True or False")
+        elif same_population is not None:
+            raise ValueError("Omit same_population for initial training")
+        if reuse_model is not None and not isinstance(reuse_model, bool):
+            raise TypeError("reuse_model must be a boolean or None")
+        if "model" in kwargs or "D" in kwargs:
+            raise TypeError("DictionarySpams supplies D and model")
 
-        if n_iter is None:
-            n_iter = self.n_iter
-        if n_iter is None:
-            raise TypeError("'n_iter' not specified")
-
-        if lambda1 is None:
-            if self.lambda1 is None:
-                raise TypeError("'lambda1' not specified")
-
-            lambda1 = self.lambda1
-
-        return lambda1, n_iter
+        options = dict(
+            batchsize=self.batch_size,
+            K=self.d_size,
+            lambda1=lambda1,
+            iter=int(n_iter),
+            mode=self.mode_traindl,
+            modeD=self.modeD_traindl,
+            verbose=verbose,
+            numThreads=threads,
+            return_model=True,
+            **kwargs,
+        )
+        return {
+            key: value.item() if isinstance(value, np.generic) else value
+            for key, value in options.items()
+        }
 
     def train(
         self,
         patches: NDArray,
         *,
-        lambda1: float | None = None,
-        n_iter: int | None = None,
-        warm_start: bool = False,
+        lambda1: float,
+        n_iter: int,
+        same_population: bool | None = None,
+        reuse_model: bool | None = None,
         verbose: bool = False,
         threads: int = -1,
         **kwargs: Any,
     ) -> None:
         """Train the dictionary on fixed-length patches in place.
 
-        A warm start continues from the current atoms and SPAMS training state.
-        To continue a previous training run, provide the same training patches
-        and use the same regularisation parameter.
+        Each call starts from the current atoms. Reusing the SPAMS model
+        lets statistics from earlier patches influence subsequent updates.
+        Call `reset` to restore the initial atoms.
 
         Parameters
         ----------
         patches : ndarray of shape (n_patches, a_length)
-            C-contiguous training patches, with one patch per row. Each
-            patch must have the same length as the dictionary atoms.
-        lambda1 : float, optional
-            Training regularisation parameter. Defaults to the value stored
-            on the dictionary.
-        n_iter : int, optional
-            Number of training iterations. Defaults to the stored count.
-            A negative value specifies a duration in seconds, for example
-            ``-5`` for five seconds.
-        warm_start : bool, optional
-            If True, continue a previous training run. Leave this False
-            for the first call and after `reset`.
+            Nonempty training array with one patch per row. Each patch must
+            have the same length as the dictionary atoms.
+        lambda1 : float
+            Regularisation parameter for this call.
+        n_iter : int
+            Positive iteration count or negative duration in seconds.
+            For example, ``-5`` requests five seconds of training.
+        same_population : bool, optional
+            Omit for initial training and after `reset`. When retraining,
+            specify True for patches drawn from the same population as in
+            the previous call or False for a different population.
+        reuse_model : bool, optional
+            Set True to reuse the saved SPAMS statistics and iteration
+            counter, or False to start with fresh statistics. The default
+            None selects automatically according to the rules in Notes.
         verbose : bool, optional
             If True, enable SPAMS training output.
         threads : int, optional
@@ -363,62 +398,113 @@ class DictionarySpams:
         Raises
         ------
         ValueError
-            If a trained dictionary is used without a warm start, or a
-            warm start lacks the previous SPAMS state or training counters
-            or changes `lambda1`.
+            If the patches or population declaration are invalid, `lambda1`
+            is nonfinite, `n_iter` is zero, or the requested solver state
+            is missing or invalid.
         TypeError
-            If `lambda1` or `n_iter` is missing both here and on the dictionary.
+            If `lambda1` or `n_iter` is missing, an argument has an invalid
+            type, or the removed ``warm_start`` keyword is supplied.
+        RuntimeError
+            If SPAMS returns invalid atoms, an invalid solver state or a
+            decreased iteration counter.
 
         See Also
         --------
+        reset : Restore the initial atoms and clear training history.
         clawdia.lib.extract_patches : Generate training patches.
-        """
-        lambda1, n_iter = self._validate_training_inputs(
-            patches, lambda1=lambda1, n_iter=n_iter, warm_start=warm_start
-        )
 
-        tic = time.perf_counter()
-        components, model = _train_dl_checked(
-            patches.T,            # SPAMS works with Fortran order.
-            D=self.components.T,  # ↑
-            model=self.model,
-            batchsize=self.batch_size,
-            K=self.d_size,  # In SPAMS argo, the dictionary size is the number of atoms.
+        Notes
+        -----
+        With ``reuse_model=None``, reuse requires a saved model and matching
+        learning settings from the previous call. The requested iteration count
+        or training duration, thread count, verbosity and logging can change.
+
+        .. list-table:: Automatic solver state selection
+            :header-rows: 1
+
+            * - Scenario
+              - Starting atoms
+              - Reuse model
+            * - Initial training or first call after reset
+              - Initial
+              - No
+            * - Same patches and compatible settings
+              - Current
+              - Yes
+            * - New patches from the same population and compatible settings
+              - Current
+              - Yes
+            * - Changed ``lambda1`` or other learning settings
+              - Current
+              - No
+            * - Different population
+              - Current
+              - No
+            * - Missing model or unknown previous settings
+              - Current
+              - No
+
+        Explicit ``reuse_model=True`` allows reuse across changes in population
+        or regularisation. You must still specify `same_population` when
+        retraining, including when you supply a model to the constructor.
+        """
+        options = self._prepare_training_options(
+            patches,
             lambda1=lambda1,
-            iter=n_iter,
-            mode=self.mode_traindl,
-            modeD=self.modeD_traindl,
+            n_iter=n_iter,
+            same_population=same_population,
+            reuse_model=reuse_model,
             verbose=verbose,
-            numThreads=threads,
-            return_model=True,
-            **kwargs,
+            threads=threads,
+            kwargs=kwargs,
         )
+        lambda1 = options["lambda1"]
+        settings = _solver_settings(options)
+        if reuse_model is None:
+            reuse_model = bool(
+                same_population
+                and self.model is not None
+                and self.training_history
+                and self.training_history[-1]["lambda1"] == lambda1
+                and self.training_history[-1]["solver_settings"] == settings
+            )
+
+        previous_iter = 0
+        previous_model = None
+        if reuse_model:
+            if self.model is None:
+                raise ValueError("reuse_model=True requires a saved SPAMS model")
+            previous_iter = _validate_model_and_get_iters(self.model, self.components)
+            previous_model = deepcopy(self.model)
+
+        # Isolate native writes from the current state, including the initial atoms.
+        atoms = self.components.T.copy(order="F")
+        tic = time.perf_counter()
+        components, model = spams.trainDL(
+            patches.T, D=atoms, model=previous_model, **options
+        )
+        elapsed = time.perf_counter() - tic
+        if components.shape != atoms.shape or not np.isfinite(components).all():
+            raise RuntimeError("Invalid SPAMS dictionary")
+        try:
+            current_iter = _validate_model_and_get_iters(model, components.T)
+        except ValueError as exc:
+            raise RuntimeError("SPAMS returned an invalid solver state") from exc
+        completed = current_iter - previous_iter
+        if completed < 0:
+            raise RuntimeError("SPAMS iteration counter decreased")
+
         self.components = components.T
         self.model = model
-        tac = time.perf_counter()
-
-        if warm_start:
-            if TYPE_CHECKING:
-                # A previous training run supplies both counters.
-                assert self.n_iter is not None and self.t_train is not None
-            if n_iter < 0:
-                self.n_iter += model["iter"]
-                self.t_train += -n_iter
-            else:
-                self.n_iter += n_iter
-                self.t_train += tac - tic
-
-        else:
-            self.trained = True
-            self.lambda1 = lambda1
-            self.n_train = patches.shape[0]
-
-            if n_iter < 0:
-                self.n_iter = model["iter"]
-                self.t_train = -n_iter
-            else:
-                self.n_iter = n_iter
-                self.t_train = tac - tic
+        self.trained = True
+        self.lambda1 = lambda1
+        self.n_train = len(patches)
+        self.n_iter = completed
+        self.t_train = elapsed
+        self.training_history.append({
+            "lambda1": lambda1,
+            "solver_settings": settings,
+        })
 
     def _reconstruct_single(
         self,
@@ -1516,8 +1602,8 @@ class DictionarySpams:
     def reset(self) -> None:
         """Restore the initial atoms and clear the training state.
 
-        The current regularisation parameter and iteration count remain
-        available as defaults for the next call to `train`.
+        Clear the solver model, training history, regularisation parameter
+        and latest training measurements.
 
         Raises
         ------
@@ -1530,6 +1616,9 @@ class DictionarySpams:
         self.components = self.dict_init
         self.model = None
         self.trained = False
+        self.lambda1 = None
+        self.n_iter = None
+        self.training_history.clear()
         self.n_train = None
         self.t_train = None
 
