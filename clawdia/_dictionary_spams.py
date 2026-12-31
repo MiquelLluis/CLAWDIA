@@ -273,6 +273,53 @@ class DictionarySpams:
             )
             self.components = self.dict_init
 
+    def _validate_training_inputs(
+        self,
+        patches: NDArray,
+        *,
+        lambda1: float | None,
+        n_iter: int | None,
+        warm_start: bool,
+    ) -> tuple[float, int]:
+        """Validate continuation and resolve the training defaults."""
+        if warm_start and (
+            not self.trained
+            or self.model is None
+            or self.n_iter is None
+            or self.t_train is None
+        ):
+            raise ValueError(
+                "warm_start=True requires a trained dictionary with saved SPAMS "
+                "state, iteration count and training time"
+            )
+        if self.trained:
+            if not warm_start:
+                raise ValueError("the dictionary has already been trained")
+            if lambda1 is not None and lambda1 != self.lambda1:
+                raise ValueError(
+                    "the 'lambda1' parameter must be the same "
+                    "as the one used at the previous training"
+                )
+
+        if patches.shape[1] != self.a_length:
+            raise ValueError(
+                "the length of 'patches' must be the same as the"
+                " atoms of the dictionary"
+            )
+
+        if n_iter is None:
+            n_iter = self.n_iter
+        if n_iter is None:
+            raise TypeError("'n_iter' not specified")
+
+        if lambda1 is None:
+            if self.lambda1 is None:
+                raise TypeError("'lambda1' not specified")
+
+            lambda1 = self.lambda1
+
+        return lambda1, n_iter
+
     def train(
         self,
         patches: NDArray,
@@ -326,41 +373,9 @@ class DictionarySpams:
         --------
         clawdia.lib.extract_patches : Generate training patches.
         """
-        if warm_start and (
-            not self.trained
-            or self.model is None
-            or self.n_iter is None
-            or self.t_train is None
-        ):
-            raise ValueError(
-                "warm_start=True requires a trained dictionary with saved SPAMS "
-                "state, iteration count and training time"
-            )
-        if self.trained:
-            if not warm_start:
-                raise ValueError("the dictionary has already been trained")
-            if lambda1 is not None and lambda1 != self.lambda1:
-                raise ValueError(
-                    "the 'lambda1' parameter must be the same "
-                    "as the one used at the previous training"
-                )
-
-        if patches.shape[1] != self.a_length:
-            raise ValueError(
-                "the length of 'patches' must be the same as the"
-                " atoms of the dictionary"
-            )
-
-        if n_iter is None:
-            n_iter = self.n_iter
-        if n_iter is None:
-            raise TypeError("'n_iter' not specified")
-
-        if lambda1 is None:
-            if self.lambda1 is None:
-                raise TypeError("'lambda1' not specified")
-
-            lambda1 = self.lambda1
+        lambda1, n_iter = self._validate_training_inputs(
+            patches, lambda1=lambda1, n_iter=n_iter, warm_start=warm_start
+        )
 
         tic = time.perf_counter()
         components, model = _train_dl_checked(
