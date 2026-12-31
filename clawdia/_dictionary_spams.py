@@ -419,29 +419,48 @@ class DictionarySpams:
         learning settings from the previous call. The requested iteration count
         or training duration, thread count, verbosity and logging can change.
 
-        .. list-table:: Automatic solver state selection
+        Each retraining call starts from the learned atoms. Use `reset` to
+        restore the initial atoms. The table assumes a valid saved model,
+        known previous settings and no changes to learning parameters other
+        than ``lambda1``.
+
+        .. list-table:: Atom and solver state reuse during retraining
             :header-rows: 1
 
-            * - Scenario
-              - Starting atoms
-              - Reuse model
-            * - Initial training or first call after reset
-              - Initial
-              - No
-            * - Same patches and compatible settings
-              - Current
+            * - ``same_population``
+              - ``lambda1``
+              - ``reuse_model``
+              - Start from learned atoms
+              - Reuse solver state
+            * - ``True``
+              - Same
+              - ``None``
               - Yes
-            * - New patches from the same population and compatible settings
-              - Current
               - Yes
-            * - Changed ``lambda1`` or other learning settings
-              - Current
+            * - ``False``
+              - Same
+              - ``None``
+              - Yes
               - No
-            * - Different population
-              - Current
+            * - ``False``
+              - Same
+              - ``True``
+              - Yes
+              - Yes
+            * - ``True``
+              - Changed
+              - ``None``
+              - Yes
               - No
-            * - Missing model or unknown previous settings
-              - Current
+            * - ``True``
+              - Changed
+              - ``True``
+              - Yes
+              - Yes
+            * - ``True``
+              - Same
+              - ``False``
+              - Yes
               - No
 
         Explicit ``reuse_model=True`` allows reuse across changes in population
