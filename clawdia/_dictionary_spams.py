@@ -1,5 +1,6 @@
 """SPAMS-based sparse dictionary for waveform reconstruction."""
 
+import hashlib
 import inspect
 import time
 import warnings
@@ -57,6 +58,22 @@ if not "__version__" in dir(spams) or spams.__version__ <= "2.6.5.4":  # pyright
 
 # Capture the installed wrapper's defaults, including optional learning parameters.
 _TRAIN_DL_SIGNATURE = inspect.signature(spams.trainDL)
+
+
+def _gen_patches_id(patches: NDArray) -> str:
+    """Hash dtype, shape and all patch bytes in row order with bounded memory."""
+    digest = hashlib.blake2b(digest_size=16)
+    digest.update(f"{patches.dtype.str}:{patches.shape}:".encode("ascii"))
+    if patches.flags.c_contiguous:
+        digest.update(memoryview(patches).cast("B"))
+    else:
+        with np.nditer(
+            patches, order="C", flags=["external_loop", "buffered"],
+            op_flags=["readonly", "contig"], buffersize=65536,
+        ) as chunks:
+            for chunk in chunks:
+                digest.update(memoryview(chunk).cast("B"))
+    return "blake2b:" + digest.hexdigest()
 
 
 def _solver_settings(options: dict[str, Any]) -> dict[str, Any]:
@@ -198,8 +215,9 @@ class DictionarySpams:
         Number of patches supplied in the latest call.
     training_history : list of dict
         One record per successful call since initialisation or reset.
-        Each record contains ``lambda1`` and ``solver_settings``. Automatic
-        solver reuse consults the latest record.
+        Each record contains ``train_set_id``, ``lambda1``, ``same_population``,
+        ``reused_model``, ``n_train``, ``n_iter``, ``t_train`` and ``solver_settings``.
+        Automatic solver reuse consults the latest record.
     identifier : str
         Dictionary label.
     model : dict or None
@@ -320,6 +338,8 @@ class DictionarySpams:
             raise ValueError("lambda1 must be finite")
         if patches.ndim != 2 or not len(patches) or patches.shape[1] == 0:
             raise ValueError("Expected nonempty two-dimensional patches")
+        if patches.dtype not in (np.float32, np.float64):
+            raise TypeError("Training patches must have dtype float32 or float64")
         if patches.shape[1] != self.a_length:
             raise ValueError(
                 "The length of 'patches' must match the atom length."
@@ -359,6 +379,7 @@ class DictionarySpams:
         n_iter: int,
         same_population: bool | None = None,
         reuse_model: bool | None = None,
+        train_set_id: str | None = None,
         verbose: bool = False,
         threads: int = -1,
         **kwargs: Any,
@@ -372,8 +393,8 @@ class DictionarySpams:
         Parameters
         ----------
         patches : ndarray of shape (n_patches, a_length)
-            Nonempty training array with one patch per row. Each patch must
-            have the same length as the dictionary atoms.
+            Nonempty array of dtype ``float32`` or ``float64`` with one patch per
+            row. Each patch must have the same length as the dictionary atoms.
         lambda1 : float
             Regularisation parameter for this call.
         n_iter : int
@@ -387,6 +408,10 @@ class DictionarySpams:
             Set True to reuse the saved SPAMS statistics and iteration
             counter, or False to start with fresh statistics. The default
             None selects automatically according to the rules in Notes.
+        train_set_id : str, optional
+            Nonempty label for the training patches. If omitted, compute a
+            128-bit BLAKE2b hash of the array dtype, shape and contents in
+            row order. The label has no effect on solver state reuse.
         verbose : bool, optional
             If True, enable SPAMS training output.
         threads : int, optional
@@ -398,9 +423,9 @@ class DictionarySpams:
         Raises
         ------
         ValueError
-            If the patches or population declaration are invalid, `lambda1`
-            is nonfinite, `n_iter` is zero, or the requested solver state
-            is missing or invalid.
+            If the patches, `train_set_id` or population declaration are invalid,
+            `lambda1` is nonfinite, `n_iter` is zero, or the requested solver
+            state is missing or invalid.
         TypeError
             If `lambda1` or `n_iter` is missing, an argument has an invalid
             type, or the removed ``warm_start`` keyword is supplied.
@@ -496,6 +521,11 @@ class DictionarySpams:
             previous_iter = _validate_model_and_get_iters(self.model, self.components)
             previous_model = deepcopy(self.model)
 
+        if train_set_id is None:
+            train_set_id = _gen_patches_id(patches)
+        elif not isinstance(train_set_id, str) or not train_set_id:
+            raise ValueError("train_set_id must be a nonempty string")
+
         # Isolate native writes from the current state, including the initial atoms.
         atoms = self.components.T.copy(order="F")
         tic = time.perf_counter()
@@ -520,10 +550,18 @@ class DictionarySpams:
         self.n_train = len(patches)
         self.n_iter = completed
         self.t_train = elapsed
-        self.training_history.append({
-            "lambda1": lambda1,
-            "solver_settings": settings,
-        })
+        self.training_history.append(
+            {
+                "train_set_id": train_set_id,
+                "lambda1": lambda1,
+                "same_population": same_population,
+                "reused_model": reuse_model,
+                "n_train": self.n_train,
+                "n_iter": completed,
+                "t_train": elapsed,
+                "solver_settings": settings,
+            }
+        )
 
     def _reconstruct_single(
         self,
