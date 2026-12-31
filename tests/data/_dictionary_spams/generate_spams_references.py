@@ -158,7 +158,8 @@ def generate_references(output_dir):
     # "Warm" start: keep trainingn the already-trained dictionary.
     model.train(patches, **cfg["warm_start"])
     total_training_iterations = cfg["training"]["n_iter"] + cfg["warm_start"]["n_iter"]
-    assert model.n_iter == model.model["iter"] == total_training_iterations
+    assert model.n_iter == cfg["warm_start"]["n_iter"]
+    assert model.model["iter"] == total_training_iterations
 
     # Prepare all data to be saved to disk with NumPy.
     arrays = {

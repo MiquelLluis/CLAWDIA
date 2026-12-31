@@ -82,7 +82,6 @@ def trained_reference_dictionary(
     model = DictionarySpams(
         dict_init=reference_initial_components.copy(),
         trained=True,
-        n_iter=spams_reference_config["training"]["n_iter"],
         n_train=spams_reference_config["training_patches"]["n_patches"],
         **initialisation,
     )
@@ -94,9 +93,7 @@ def trained_reference_dictionary(
 def minimal_dictionary():
     return DictionarySpams(
         dict_init=np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]]),
-        lambda1=0.2,
         batch_size=2,
-        n_iter=2,
     )
 
 
@@ -109,7 +106,7 @@ def minimal_training_patches():
 def trained_minimal_dictionary(minimal_dictionary, minimal_training_patches):
     """Provide a freshly trained dictionary with usable continuation state."""
     model = minimal_dictionary
-    model.train(minimal_training_patches, threads=1)
+    model.train(minimal_training_patches, lambda1=0.2, n_iter=2, threads=1)
     assert model.trained
     assert model.t_train is not None and model.t_train > 0
     assert model.model is not None and {"A", "B", "iter"} <= model.model.keys()
@@ -187,33 +184,27 @@ def test_signal_pool_initialisation_selects_allowed_atoms_reproducibly(
     )
 
 
-@pytest.mark.parametrize(
-    "trained, n_iter",
-    [
-        pytest.param(False, 2, id="first-training"),
-        pytest.param(False, -1, id="first-timed-training"),
-        pytest.param(True, 2, id="trained-atoms-without-training-state"),
-    ],
-)
-def test_warm_start_requires_previous_training(trained, n_iter):
-    """Reject an invalid continuation before SPAMS can change the dictionary."""
-    model = DictionarySpams(
-        dict_init=np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]]),
-        lambda1=0.2,
-        n_iter=n_iter,
-        trained=trained,
-    )
-    patches = np.array([[1.0, 0.0], [0.0, 1.0]])
-    before = model.copy()
-
-    with (
-        patch("spams.trainDL") as train_dl,
-        pytest.raises(ValueError, match="warm_start"),
-    ):
-        model.train(patches, warm_start=True)
-
+@pytest.mark.parametrize("options, error", [
+    ({"lambda1": 0.2}, TypeError),
+    ({"n_iter": 2}, TypeError),
+    ({"lambda1": 0.2, "n_iter": 0}, ValueError),
+    ({"lambda1": 0.2, "n_iter": 1.5}, TypeError),
+    ({"lambda1": 0.2, "n_iter": 2, "warm_start": True}, TypeError),
+    ({"lambda1": 0.2, "n_iter": 2, "reuse_model": True}, ValueError),
+    ({"lambda1": 0.2, "n_iter": 2, "same_population": True}, ValueError),
+])
+def test_invalid_initial_training(minimal_dictionary, minimal_training_patches, options, error):
+    before = minimal_dictionary.copy()
+    with patch("spams.trainDL") as train_dl, pytest.raises(error):
+        minimal_dictionary.train(minimal_training_patches, **options)
     train_dl.assert_not_called()
-    np.testing.assert_equal(vars(model), vars(before))
+    np.testing.assert_equal(vars(minimal_dictionary), vars(before))
+
+
+@pytest.mark.parametrize("option", ["lambda1", "n_iter"])
+def test_removed_constructor_options(option):
+    with pytest.raises(TypeError, match=option):
+        DictionarySpams(dict_init=np.ones((3, 2)), **{option: 1})
 
 
 @pytest.mark.integration
@@ -252,13 +243,14 @@ def test_training_improves_held_out_reconstruction(minimal_dictionary):
         return np.mean((held_out - reconstructed) ** 2)
 
     baseline_error = reconstruction_error()
-    model.train(patches, threads=1)
+    model.train(patches, lambda1=0.2, n_iter=2, threads=1)
     # The measured MSE drops from about 0.218 to 0.023. Require at least
     # a twofold improvement to allow variation across SPAMS builds.
     assert reconstruction_error() < baseline_error / 2
 
-    model.train(patches, n_iter=2, warm_start=True, threads=1)
-    assert model.n_iter == model.model["iter"] == 4
+    model.train(patches, lambda1=0.2, n_iter=2, same_population=True, threads=1)
+    assert model.n_iter == 2
+    assert model.model["iter"] == 4
     assert reconstruction_error() < baseline_error / 2
 
 
@@ -298,7 +290,8 @@ def test_training_and_warm_start_match_reference(
     warm_reference = np.load(
         data_dir / "_dictionary_spams" / "dico_spams_trained_warm.npy"
     )
-    assert model.n_iter == training_options["n_iter"] + warm_start_options["n_iter"]
+    assert model.n_iter == warm_start_options["n_iter"]
+    assert model.model["iter"] == training_options["n_iter"] + warm_start_options["n_iter"]
     np.testing.assert_allclose(
         model.components, warm_reference, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
     )
@@ -1008,7 +1001,7 @@ def test_reset_restores_initial_state_and_allows_fresh_training(
     """Clear continuation state and reproduce the first training run after reset."""
     model = minimal_dictionary
     initial_components = model.dict_init.copy()
-    model.train(minimal_training_patches, threads=1)
+    model.train(minimal_training_patches, lambda1=0.2, n_iter=2, threads=1)
     trained_components = model.components.copy()
     trained_n_iter = model.n_iter
     trained_backend_arrays = {key: model.model[key].copy() for key in ("A", "B")}
@@ -1020,7 +1013,7 @@ def test_reset_restores_initial_state_and_allows_fresh_training(
     assert model.n_train is None
     assert model.t_train is None
 
-    model.train(minimal_training_patches, threads=1)
+    model.train(minimal_training_patches, lambda1=0.2, n_iter=2, threads=1)
     assert model.trained
     assert model.n_iter == model.model["iter"] == trained_n_iter
     assert model.n_train == len(minimal_training_patches)

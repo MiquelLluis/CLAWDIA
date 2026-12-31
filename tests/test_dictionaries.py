@@ -24,9 +24,7 @@ def spams_model(request):
     """
     case = getattr(request, "param", "overcomplete_atoms")
     kwargs = {
-        "lambda1": 0.1,
         "batch_size": 2,
-        "n_iter": 2,
         "identifier": f"round-trip-{case}",
     }
     if case == "overcomplete_pool":
@@ -228,8 +226,8 @@ class TestRoundTrip:
 
         assert restored.trained is False
         assert restored.model is None
-        assert restored.lambda1 == 0.1
-        assert restored.n_iter == 2
+        assert restored.lambda1 is None
+        assert restored.n_iter is None
         assert restored.n_train is None
         assert restored.t_train is None
 
@@ -242,7 +240,7 @@ class TestRoundTrip:
         self, tmp_path, spams_model, spams_training_patches
     ):
         """Resume SPAMS training with the same numerical result after loading."""
-        spams_model.train(spams_training_patches, verbose=False, threads=1)
+        spams_model.train(spams_training_patches, lambda1=0.1, n_iter=2, threads=1)
 
         restored = _round_trip(spams_model, tmp_path / "spams-trained.npz")
 
@@ -257,11 +255,13 @@ class TestRoundTrip:
             candidate.train(
                 spams_training_patches,
                 n_iter=1,
-                warm_start=True,
+                lambda1=0.1,
+                same_population=True,
                 verbose=False,
                 threads=1,
             )
-            assert candidate.n_iter == candidate.model["iter"] == expected_iterations
+            assert candidate.n_iter == 1
+            assert candidate.model["iter"] == expected_iterations
         _assert_state_value_equal(spams_model.components, restored.components)
         _assert_state_value_equal(spams_model.model, restored.model)
 
@@ -386,7 +386,7 @@ class TestLegacyLoad:
     @pytest.mark.integration
     def test_converts_pickled_spams_state(self, spams_model, spams_training_patches):
         """Only explicit pickle can read a version 1 SPAMS model."""
-        spams_model.train(spams_training_patches, verbose=False, threads=1)
+        spams_model.train(spams_training_patches, lambda1=0.1, n_iter=2, threads=1)
         # Simulate saving and loading archives with an memory file.
         old = BytesIO()
         np.savez(old, _clawdia_format_version=1, **vars(spams_model))
@@ -416,7 +416,7 @@ class TestLegacyLoad:
         self, tmp_path, capsys, spams_model, spams_training_patches
     ):
         """Restore the orientation and missing defaults of a legacy SPAMS archive."""
-        spams_model.train(spams_training_patches, verbose=False, threads=1)
+        spams_model.train(spams_training_patches, lambda1=0.1, n_iter=2, threads=1)
 
         legacy_state = vars(spams_model).copy()
         legacy_state["dict_init"] = np.asfortranarray(spams_model.dict_init.T)
