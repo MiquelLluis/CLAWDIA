@@ -65,14 +65,15 @@ def _gen_patches_id(patches: NDArray) -> str:
     digest = hashlib.blake2b(digest_size=16)
     digest.update(f"{patches.dtype.str}:{patches.shape}:".encode("ascii"))
     if patches.flags.c_contiguous:
-        digest.update(memoryview(patches).cast("B"))
+        digest.update(patches.data.cast("B"))
     else:
         with np.nditer(
             patches, order="C", flags=["external_loop", "buffered"],
-            op_flags=["readonly", "contig"], buffersize=65536,
+            op_flags=["readonly", "contig"],  # pyright: ignore[reportArgumentType]
+            buffersize=65536,
         ) as chunks:
             for chunk in chunks:
-                digest.update(memoryview(chunk).cast("B"))
+                digest.update(cast(NDArray, chunk).data.cast("B"))
     return "blake2b:" + digest.hexdigest()
 
 
