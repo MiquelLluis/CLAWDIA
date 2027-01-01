@@ -266,6 +266,28 @@ class TestRoundTrip:
         _assert_state_value_equal(spams_model.model, restored.model)
 
 
+    @pytest.mark.parametrize("reuse", [None, True])
+    def test_version_2_without_history(
+        self, tmp_path, spams_model, spams_training_patches, reuse
+    ):
+        """Check version 2's archives created before training history were stored."""
+        spams_model.train(spams_training_patches, lambda1=0.1, n_iter=2, threads=1)
+        destination = tmp_path / "older.npz"
+        spams_model.save(destination)
+        with np.load(destination) as archive:
+            state = dict(archive)
+        state.pop("training_history")
+        np.savez(destination, **state)
+        restored = dictionaries.load(destination)
+        assert restored.training_history == []
+        assert restored.n_iter == 2 and restored.lambda1 == 0.1
+        restored.train(
+            spams_training_patches, lambda1=0.1, n_iter=1, threads=1,
+            same_population=True, reuse_model=reuse,
+        )
+        assert restored.training_history[0]["reused_model"] is bool(reuse)
+        assert restored.model["iter"] == (3 if reuse else 1)
+
     def test_preserves_untrained_lrsdl_state(self, tmp_path, lrsdl_model):
         """Preserve LRSDL parameters before training, with and without shared atoms."""
         destination = tmp_path / "lrsdl.npz"
