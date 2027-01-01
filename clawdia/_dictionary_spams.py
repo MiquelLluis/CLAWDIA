@@ -94,8 +94,8 @@ def _solver_settings(options: dict[str, Any]) -> dict[str, Any]:
             "X", "D", "model", "return_model", "iter", "lambda1"
         }:
             continue
-        if isinstance(value, np.generic):
-            value = value.item()
+        if isinstance(value, float) and not np.isfinite(value):
+            raise ValueError(f"Expected a finite SPAMS setting for {key!r}")
         if not isinstance(value, (int, float, bool, str, type(None))):
             raise TypeError(f"Expected a scalar SPAMS setting for {key!r}")
         settings[key] = value

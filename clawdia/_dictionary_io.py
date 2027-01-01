@@ -1,5 +1,6 @@
 """Encode and decode dictionary state in NumPy archives."""
 
+import json
 from os import PathLike
 from typing import Any, BinaryIO
 
@@ -20,6 +21,8 @@ def save_state(
     """Write dictionary attributes without pickling Python objects."""
     # The constructors initialise absent training state to None.
     fields = {key: value for key, value in state.items() if value is not None}
+    if dictionary_type == "DictionarySpams" and "training_history" in fields:
+        fields["training_history"] = json.dumps(fields["training_history"], allow_nan=False)
     if any(name in fields for name in _MODEL_FIELDS.values()):
         raise ValueError("Archive fields model_A, model_B and model_iter are reserved.")
     model = fields.pop("model", None)
@@ -89,4 +92,17 @@ def load_state(
         else value
         for key, value in fields.items()
     }
+    if version == 2 and "training_history" in state:
+        encoded = state["training_history"]
+        if not isinstance(encoded, str):
+            raise ValueError("Expected JSON text for SPAMS training history")
+        history = json.loads(encoded)
+        if not isinstance(history, list) or not all(
+            isinstance(record, dict)
+            and "lambda1" in record
+            and isinstance(record.get("solver_settings"), dict)
+            for record in history
+        ):
+            raise ValueError("Invalid SPAMS training history")
+        state["training_history"] = history
     return state, version is None

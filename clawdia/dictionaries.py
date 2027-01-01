@@ -153,6 +153,12 @@ def load(
         if is_legacy:
             _restore_legacy_spams_atoms(dico_raw)
 
+        # Before history was recorded, untrained dictionaries could store
+        # constructor defaults in the same fields as measured training results.
+        if "training_history" not in dico_raw and not dico_raw.get("trained"):
+            for key in ("lambda1", "n_iter", "t_train", "n_train"):
+                dico_raw.pop(key, None)
+
         # A saved dictionary can have been initialised with ignore_completeness=True.
         dico = DictionarySpams(
             dict_init=dico_raw.pop("dict_init"), ignore_completeness=True
