@@ -47,7 +47,7 @@ def _restore_legacy_spams_atoms(state: dict[str, Any]) -> None:
 
 def _restore_legacy_lrsdl_axes(state: dict[str, Any]) -> None:
     """Undo transposes introduced by loading and re-saving a model in v0.5.
-    
+
     Dictol stores atoms and windows in columns, with one coefficient row per
     atom. The v0.5 loader transposed Fortran-contiguous matrices, which
     includes both row and column vectors when there is a single shared atom.

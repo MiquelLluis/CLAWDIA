@@ -68,7 +68,9 @@ def _gen_patches_id(patches: NDArray) -> str:
         digest.update(patches.data.cast("B"))
     else:
         with np.nditer(
-            patches, order="C", flags=["external_loop", "buffered"],
+            patches,
+            order="C",
+            flags=["external_loop", "buffered"],
             op_flags=["readonly", "contig"],  # pyright: ignore[reportArgumentType]
             buffersize=65536,
         ) as chunks:
@@ -91,7 +93,12 @@ def _solver_settings(options: dict[str, Any]) -> dict[str, Any]:
         # train() records lambda1 as a top-level history field and compares it
         # separately.
         if key in execution_options or key in {
-            "X", "D", "model", "return_model", "iter", "lambda1"
+            "X",
+            "D",
+            "model",
+            "return_model",
+            "iter",
+            "lambda1",
         }:
             continue
         if isinstance(value, float) and not np.isfinite(value):
@@ -345,9 +352,7 @@ class DictionarySpams:
         if patches.dtype not in (np.float32, np.float64):
             raise TypeError("Training patches must have dtype float32 or float64")
         if patches.shape[1] != self.a_length:
-            raise ValueError(
-                "The length of 'patches' must match the atom length."
-            )
+            raise ValueError("The length of 'patches' must match the atom length.")
         if self.trained:
             if not isinstance(same_population, bool):
                 raise ValueError("Retraining requires same_population=True or False")
@@ -588,7 +593,7 @@ class DictionarySpams:
             allow_padding=True,
         )
         result = spams.lasso(
-            patches.T,            # SPAMS works with Fortran order.
+            patches.T,  # SPAMS works with Fortran order.
             D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
@@ -786,7 +791,7 @@ class DictionarySpams:
         )
         kwargs.pop("return_reg_path", None)
         codes = spams.lasso(
-            patches.T,            # SPAMS works with Fortran order.
+            patches.T,  # SPAMS works with Fortran order.
             D=self.components.T,  # ↑
             lambda1=sc_lambda,
             mode=self.mode_lasso,
@@ -885,7 +890,11 @@ class DictionarySpams:
                 stacklevel=2,
             )
         out = self._reconstruct_batch(
-            signals, sc_lambda=sc_lambda, step=step, normed_windows=normed_windows, **kwargs
+            signals,
+            sc_lambda=sc_lambda,
+            step=step,
+            normed_windows=normed_windows,
+            **kwargs,
         )
 
         if normed and out.any():
@@ -1519,8 +1528,8 @@ class DictionarySpams:
             # The closure inside `_doverlap_loss` reuses the FFT of the
             # reference.
             lossf = estimators._doverlap_loss(reference_, at=1)
-            _worst = 0.5   # dOverlap ϵ [0, ~0.5] in practice; theoretical worst = 1.0 for full anticorrelation
-            _eps = 1e-3    # keep this very close to 0.5
+            _worst = 0.5  # dOverlap ϵ [0, ~0.5] in practice; theoretical worst = 1.0 for full anticorrelation
+            _eps = 1e-3  # keep this very close to 0.5
         elif callable(loss_func):
             lossf = lambda x: loss_func(x, reference_)
             _worst = 1.0  # conservative default

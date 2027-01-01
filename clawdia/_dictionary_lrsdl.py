@@ -285,9 +285,11 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
 
         # Filter windows: Discard those which their L2-norm is lower than the
         # specified by the relative threshold:
-        norms = np.linalg.norm(X_windowed, axis=2)         # (n_x, n_wps)
-        l2_maxs = np.max(norms, axis=1, keepdims=True)     # (n_x, 1)
-        m_keep = (norms > l2_maxs*threshold)              # (n_x, n_wps)  Mask of windows to keep per signal
+        norms = np.linalg.norm(X_windowed, axis=2)  # (n_x, n_wps)
+        l2_maxs = np.max(norms, axis=1, keepdims=True)  # (n_x, 1)
+        m_keep = (
+            norms > l2_maxs * threshold
+        )  # (n_x, n_wps)  Mask of windows to keep per signal
 
         X_filtered = X_windowed[m_keep]  # (n_filtered, l_atoms)
         y_filtered = y_windowed[m_keep]  # (n_filtered)
@@ -556,7 +558,7 @@ class DictionaryLRSDL(dictol.LRSDL.LRSDL):
         y_pred, E = self._predict(normalised.T, loss_mat=True)
 
         losses = np.min(E, axis=0)
-        if not losses.any(): print("".join(chr(x)for x in(9995,128524,128076)))
+        if not losses.any(): print("".join(chr(x)for x in(9995,128524,128076))) # fmt: skip
         
         if threshold != 0:
             discarded = losses >= threshold

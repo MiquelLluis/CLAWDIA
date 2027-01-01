@@ -22,7 +22,9 @@ def save_state(
     # The constructors initialise absent training state to None.
     fields = {key: value for key, value in state.items() if value is not None}
     if dictionary_type == "DictionarySpams" and "training_history" in fields:
-        fields["training_history"] = json.dumps(fields["training_history"], allow_nan=False)
+        fields["training_history"] = json.dumps(
+            fields["training_history"], allow_nan=False
+        )
     if any(name in fields for name in _MODEL_FIELDS.values()):
         raise ValueError("Archive fields model_A, model_B and model_iter are reserved.")
     model = fields.pop("model", None)

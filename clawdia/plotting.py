@@ -175,7 +175,7 @@ def plot_confusion(
     # Set ticks
     _ax.set_xticks(range(n_classes))
     _ax.set_yticks(range(n_classes))
-    
+
     _ax.set_xlim(-0.5, n_classes - 0.5)
     _ax.set_ylim(n_classes - 0.5, -0.5)  # Invert Y-axis
 
@@ -269,7 +269,9 @@ def _desaturate_cmap(
     for r, g, b, a in colors:  # Process each RGBA color
         h, l, s = rgb_to_hls(r, g, b)  # Convert to HLS
         s *= desaturation_factor  # Reduce saturation
-        l = min(l + brightness_boost * (1 - l), 1.0)  # Adjust brightness, ensure no overflow
+        l = min(
+            l + brightness_boost * (1 - l), 1.0
+        )  # Adjust brightness, ensure no overflow
         r, g, b = hls_to_rgb(h, l, s)  # Convert back to RGB
         modified_colors.append((r, g, b, a))  # Add the alpha channel back
 
