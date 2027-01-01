@@ -28,16 +28,20 @@ dependencies = [
     "tqdm"
 ]
 
-[project.optional-dependencies]
-dev = [
+[dependency-groups]
+docs = [
     "numpydoc>=1.11",
     "pydata-sphinx-theme>=0.19",
-    "pyright[nodejs]",
     "sphinx>=8.1"
 ]
 test = [
     "pytest>=8",
     "pytest-cov>=5"
+]
+dev = [
+    { include-group = "test" },
+    { include-group = "docs" },
+    "pyright[nodejs]"
 ]
 
 [project.urls]
