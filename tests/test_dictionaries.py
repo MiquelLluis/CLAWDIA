@@ -266,6 +266,21 @@ class TestRoundTrip:
         _assert_state_value_equal(spams_model.model, restored.model)
 
 
+    @pytest.mark.integration
+    def test_spams_history_across_populations(self, tmp_path, spams_model, spams_training_patches):
+        spams_model.train(
+            spams_training_patches, lambda1=np.float64(0.1), n_iter=2, threads=1,
+            lambda2=np.float32(0.01), train_set_id="population A",
+        )
+        spams_model.train(
+            spams_training_patches[:2], lambda1=0.2, n_iter=1, threads=1,
+            same_population=False,
+        )
+        restored = _round_trip(spams_model, tmp_path / "history.npz")
+        assert len(restored.training_history) == 2
+        assert restored.training_history[0]["train_set_id"] == "population A"
+        assert restored.n_iter == 1 and restored.n_train == 2
+
     @pytest.mark.parametrize("reuse", [None, True])
     def test_version_2_without_history(
         self, tmp_path, spams_model, spams_training_patches, reuse

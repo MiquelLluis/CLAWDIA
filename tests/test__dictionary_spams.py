@@ -1122,3 +1122,73 @@ def test_failed_training_is_atomic(
     with patch("spams.trainDL", side_effect=fail), pytest.raises((ValueError, RuntimeError)):
         model.train(minimal_training_patches, lambda1=0.2, n_iter=1, same_population=True)
     np.testing.assert_equal(vars(model), vars(before))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "same, regularisation, override, extra, expected",
+    [
+        (True, 0.2, None, {"iter_updateD": 1, "lambda2": 1e-9}, True),
+        (True, 0.2, None, {"lambda2": 0.01}, False),
+        (True, 0.1, None, {}, False),
+        (False, 0.2, None, {}, False),
+        (True, 0.2, False, {}, False),
+        (True, 0.1, True, {}, True),
+        (False, 0.2, True, {}, True),
+    ],
+)
+def test_state_selection_matches_spams(
+    trained_minimal_dictionary, minimal_training_patches,
+    same, regularisation, override, extra, expected,
+):
+    """Compare automatic and explicit solver-state choices with direct SPAMS training."""
+    model = trained_minimal_dictionary
+    patches = minimal_training_patches[1:].copy()
+    reference = model.copy()
+    atoms, statistics = dictionary_spams_module.spams.trainDL(
+        patches.T, D=reference.components.T, model=reference.model if expected else None,
+        K=3, mode=0, modeD=0, batchsize=2, lambda1=regularisation, iter=3,
+        numThreads=1, verbose=False, return_model=True, **extra,
+    )
+    model.train(
+        patches, lambda1=regularisation, n_iter=3, same_population=same,
+        reuse_model=override, threads=1, **extra,
+    )
+    assert model.training_history[-1]["reused_model"] is expected
+    assert model.model["iter"] == statistics["iter"]
+    assert model.n_iter == 3
+    np.testing.assert_allclose(model.components, atoms.T, rtol=SPAMS_RTOL, atol=SPAMS_ATOL)
+    for key in ("A", "B"):
+        np.testing.assert_allclose(
+            model.model[key], statistics[key], rtol=SPAMS_RTOL, atol=SPAMS_ATOL
+        )
+
+
+@pytest.mark.parametrize("options", [
+    {},
+    {"same_population": "yes"},
+    {"same_population": True, "reuse_model": 1},
+    {"same_population": False, "train_set_id": ""},
+])
+def test_invalid_retraining(trained_minimal_dictionary, minimal_training_patches, options):
+    model = trained_minimal_dictionary
+    before = model.copy()
+    with patch("spams.trainDL") as train, pytest.raises((TypeError, ValueError)):
+        model.train(minimal_training_patches, lambda1=0.2, n_iter=2, **options)
+    train.assert_not_called()
+    np.testing.assert_equal(vars(model), vars(before))
+
+
+def test_trained_atoms_without_model(minimal_dictionary, minimal_training_patches):
+    """Require saved solver state for reuse, while allowing training from supplied atoms."""
+    model = DictionarySpams(dict_init=minimal_dictionary.components, trained=True)
+    with pytest.raises(ValueError, match="saved SPAMS model"):
+        model.train(
+            minimal_training_patches, lambda1=0.2, n_iter=1,
+            same_population=True, reuse_model=True,
+        )
+    model.train(
+        minimal_training_patches, lambda1=0.2, n_iter=1,
+        same_population=True, threads=1,
+    )
+    assert model.training_history[-1]["reused_model"] is False
