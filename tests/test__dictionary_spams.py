@@ -1024,3 +1024,101 @@ def test_reset_restores_initial_state_and_allows_fresh_training(
         np.testing.assert_allclose(
             model.model[key], expected, rtol=SPAMS_RTOL, atol=SPAMS_ATOL
         )
+
+
+def test_patch_set_id():
+    identify = dictionary_spams_module._gen_patches_id
+    array = np.arange(200000, dtype=float).reshape(500, 400)
+    expected = identify(array)
+    assert expected.startswith("blake2b:") and len(expected) == 40
+    assert identify(np.asfortranarray(array)) == expected
+    assert identify(array[:, ::-1]) == identify(array[:, ::-1].copy())
+    assert identify(array.reshape(400, 500)) != expected
+    assert identify(array.view(np.int64)) != expected
+    array[-1, -1] += 1
+    assert identify(array) != expected
+
+
+def test_training_history(trained_minimal_dictionary, minimal_training_patches):
+    """Check history records, explicit IDs, copy isolation, and reset behavior."""
+    model = trained_minimal_dictionary
+    first, = model.training_history
+    assert first["train_set_id"].startswith("blake2b:")
+    assert first["same_population"] is None
+    assert first["reused_model"] is False
+    assert first["lambda1"] == 0.2
+    assert first["solver_settings"]["iter_updateD"] == 1
+    assert first["n_train"] == 4
+    with patch.object(dictionary_spams_module, "_gen_patches_id") as identify:
+        model.train(
+            minimal_training_patches[:2], lambda1=0.1, n_iter=1,
+            same_population=False, train_set_id="batch-2", threads=1,
+        )
+        identify.assert_not_called()
+    assert model.training_history == [first, {
+        "train_set_id": "batch-2",
+        "lambda1": 0.1,
+        "same_population": False,
+        "reused_model": False,
+        "n_train": 2,
+        "n_iter": 1,
+        "t_train": model.t_train,
+        "solver_settings": first["solver_settings"],
+    }]
+    assert model.n_train == 2 and model.n_iter == 1 and model.lambda1 == 0.1
+    copied = model.copy()
+    copied.training_history[0]["solver_settings"].clear()
+    assert first["solver_settings"]
+    model.reset()
+    assert model.training_history == []
+    assert model.lambda1 is model.n_iter is model.n_train is model.t_train is None
+    assert len(copied.training_history) == 2
+
+
+@pytest.mark.parametrize("reuse", [True, False])
+def test_timed_training_measurements(
+    trained_minimal_dictionary, minimal_training_patches, reuse
+):
+    """Check timed training records elapsed time and the resulting iteration count."""
+    model = trained_minimal_dictionary
+    returned = model.copy().model
+    returned["iter"] = 20
+    # Mock SPAMS and the clock so `t_train` and iteration records are
+    # deterministic.
+    with (
+        patch("spams.trainDL", return_value=(model.components.T, returned)) as train,
+        patch.object(dictionary_spams_module.time, "perf_counter", side_effect=[2, 7.25]),
+    ):
+        model.train(
+            minimal_training_patches, n_iter=-5, lambda1=0.2,
+            same_population=True, reuse_model=reuse,
+        )
+    assert train.call_args.kwargs["iter"] == -5
+    assert model.t_train == model.training_history[-1]["t_train"] == 5.25
+    assert model.n_iter == model.training_history[-1]["n_iter"] == (18 if reuse else 20)
+
+
+@pytest.mark.parametrize("failure", ["raise", "counter", "matrix", "atoms"])
+def test_failed_training_is_atomic(
+    trained_minimal_dictionary, minimal_training_patches, failure
+):
+    """Check failed training leaves the model unchanged, including partial backend mutations."""
+    model = trained_minimal_dictionary
+    before = model.copy()
+
+    def fail(X, *, D, model, **kwargs):
+        D.fill(0)
+        model["A"].fill(0)
+        if failure == "raise":
+            raise RuntimeError("Training failed")
+        if failure == "counter":
+            model["iter"] = 0
+        if failure == "matrix":
+            model["B"] = np.eye(1)
+        if failure == "atoms":
+            D.fill(np.nan)
+        return D, model
+
+    with patch("spams.trainDL", side_effect=fail), pytest.raises((ValueError, RuntimeError)):
+        model.train(minimal_training_patches, lambda1=0.2, n_iter=1, same_population=True)
+    np.testing.assert_equal(vars(model), vars(before))
