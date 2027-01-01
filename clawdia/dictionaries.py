@@ -105,6 +105,11 @@ def load(
     For older archives without an explicit dictionary type, including those
     from before version 0.4, infer it from the stored attributes.
 
+    SPAMS training history is restored as a list of dictionaries. Older
+    archives without history retain any recorded training results, which may be
+    cumulative. Their history starts empty. To continue with saved statistics
+    when previous settings are unknown, set ``reuse_model=True``.
+
     For unversioned SPAMS archives, use the saved dictionary size and atom
     length to restore atoms as rows. Fall back to the initial dictionary's
     memory order when the dimensions do not determine the orientation.

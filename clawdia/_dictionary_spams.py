@@ -150,8 +150,9 @@ class DictionarySpams:
         None. If both are supplied, `dict_init` takes precedence.
     model : dict, optional
         SPAMS training state containing ``'A'``, ``'B'``, and ``'iter'``.
-        Supplying a model marks the dictionary as trained. To resume with
-        these statistics, pass ``reuse_model=True`` to `train`.
+        Supplying a model marks the atoms as trained. Set ``reuse_model=True``
+        on the next call to resume from this state, since its previous learning
+        settings are unknown.
     signal_pool : ndarray, optional
         C-contiguous signal or batch of signals with one signal per row.
         Required when `dict_init` is None.
@@ -216,9 +217,11 @@ class DictionarySpams:
         Number of patches supplied in the latest call.
     training_history : list of dict
         One record per successful call since initialisation or reset.
-        Each record contains ``train_set_id``, ``lambda1``, ``same_population``,
-        ``reused_model``, ``n_train``, ``n_iter``, ``t_train`` and ``solver_settings``.
-        Automatic solver reuse consults the latest record.
+        Each record contains ``train_set_id``, ``lambda1``,
+        ``same_population``, ``reused_model``, ``n_train``, ``n_iter``,
+        ``t_train`` and ``solver_settings``.
+        Automatic solver reuse compares the next call with the learning
+        settings in the latest record, so avoid editing the history.
     identifier : str
         Dictionary label.
     model : dict or None
