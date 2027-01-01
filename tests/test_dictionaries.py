@@ -379,6 +379,8 @@ class TestLegacyLoad:
     def test_loads_untagged_version_2(self, tmp_path, spams_model):
         destination = tmp_path / "untagged.npz"
         state = {k: v for k, v in vars(spams_model).items() if v is not None}
+        state.pop("training_history")
+        state.update(lambda1=0.1, n_iter=-5, t_train=5)
         np.savez(destination, _clawdia_format_version=2, **state)
         restored = dictionaries.load(destination)
         _assert_attribute_state_equal(vars(spams_model), vars(restored))
@@ -389,19 +391,21 @@ class TestLegacyLoad:
         spams_model.train(spams_training_patches, lambda1=0.1, n_iter=2, threads=1)
         # Simulate saving and loading archives with an memory file.
         old = BytesIO()
-        np.savez(old, _clawdia_format_version=1, **vars(spams_model))
+        legacy = vars(spams_model).copy()
+        legacy.pop("training_history")
+        np.savez(old, _clawdia_format_version=1, **legacy)
         old.seek(0)
         with pytest.raises(ValueError, match="allow_pickle=True"):
             dictionaries.load(old)
         old.seek(0)
         restored = dictionaries.load(old, allow_pickle=True)
-        _assert_attribute_state_equal(vars(spams_model), vars(restored))
+        _assert_attribute_state_equal(dict(vars(spams_model), training_history=[]), vars(restored))
 
         converted = BytesIO()
         restored.save(converted)
         converted.seek(0)
         migrated = dictionaries.load(converted)
-        _assert_attribute_state_equal(vars(spams_model), vars(migrated))
+        _assert_attribute_state_equal(vars(restored), vars(migrated))
 
     def test_restores_pickled_none_values(self, tmp_path, lrsdl_model):
         destination = tmp_path / "version-1-lrsdl.npz"
@@ -422,6 +426,7 @@ class TestLegacyLoad:
         legacy_state["dict_init"] = np.asfortranarray(spams_model.dict_init.T)
         legacy_state["components"] = np.asfortranarray(spams_model.components.T)
         legacy_state.pop("modeD_traindl")
+        legacy_state.pop("training_history")
         destination = tmp_path / "legacy-spams.npz"
         np.savez(destination, **legacy_state)
         capsys.readouterr()
@@ -432,7 +437,7 @@ class TestLegacyLoad:
 
         assert capsys.readouterr().out == ""
         assert isinstance(restored, dictionaries.DictionarySpams)
-        _assert_attribute_state_equal(vars(spams_model), vars(restored))
+        _assert_attribute_state_equal(dict(vars(spams_model), training_history=[]), vars(restored))
         assert restored.modeD_traindl == 0
 
 
