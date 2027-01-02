@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath('../..'))
 # -- Project information -----------------------------------------------------
 
 project = 'CLAWDIA'
-copyright = '2026, Miquel Lluís Llorens Monteagudo'
+copyright = '2024-2027, Miquel Lluís Llorens Monteagudo'
 author = 'Miquel Lluís Llorens Monteagudo'
 
 from clawdia import __version__ as version
